@@ -28,8 +28,9 @@ function att = computeAtterberg(llBlows, llWaterContent, plWaterContent)
         att.llWater      = [];
         att.slope        = NaN;
         att.intercept    = NaN;
-        att.R2           = NaN;
-        att.isNonPlastic = true;
+        att.R2               = NaN;
+        att.isNonPlastic     = true;
+        att.isDirectOverride = false;
         return;
     end
 
@@ -74,6 +75,7 @@ function att = computeAtterberg(llBlows, llWaterContent, plWaterContent)
     att.llWater      = llWaterContent;
     att.slope        = p(1);
     att.intercept    = p(2);
-    att.R2           = R2;
-    att.isNonPlastic = (PI == 0);
+    att.R2               = R2;
+    att.isNonPlastic     = (PI == 0);
+    att.isDirectOverride = false;
 end
