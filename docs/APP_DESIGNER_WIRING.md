@@ -4,7 +4,7 @@
 
 MATLAB App Designer `.mlapp` files are **proprietary binary OPC/ZIP archives** (`matlab.apps.AppBase` XML + metadata + code packaged inside a ZIP container). Writing plain MATLAB code directly to a `.mlapp` filename produces a corrupted archive that App Designer refuses to open.
 
-To give the team an immediately runnable GUI without corrupting `.mlapp`, [`SoilClassifierApp.m`](../SoilClassifierApp.m) implements the entire interface as a standalone programmatic `matlab.apps.AppBase` class using `uigridlayout`, `uifigure`, `uitabgroup`, `uitable`, and `uiaxes`.
+To give the team an immediately runnable GUI without corrupting `.mlapp`, [`SoilClassifierApp.m`](../SoilClassifierApp.m) implements the entire 3-tier interface as a standalone programmatic `matlab.apps.AppBase` class paired with modular UI helpers in [`+ui/`](../+ui/).
 
 * You can **run, demo, and submit `SoilClassifierApp.m` directly** as-is (`app = SoilClassifierApp;`).
 * If your grading rubric specifically requires a native `.mlapp` file created inside the MATLAB App Designer canvas, follow the component names and thin callbacks below inside App Designer (`appdesigner`).
@@ -16,254 +16,112 @@ To give the team an immediately runnable GUI without corrupting `.mlapp`, [`Soil
 Run from the `SoilClassifierApp` project root in MATLAB:
 
 ```matlab
-% 1. Launch interactive GUI window
+% 1. Launch interactive 3-Tier GUI window (starts in Tier 2: Lab Classifier)
 app = SoilClassifierApp;
 
 % 2. Run headless backend + GUI instantiation verification
-run('tests/testVerification.m'); app = SoilClassifierApp; delete(app); disp('GUI OK');
+run('tests/testVerification.m'); app = SoilClassifierApp; drawnow; delete(app); disp('GUI OK');
 ```
 
 From PowerShell / Windows Terminal:
 
 ```powershell
-matlab -batch "run('tests/testVerification.m'); app = SoilClassifierApp; delete(app); disp('GUI OK');"
+matlab -batch "run('tests/testVerification.m'); app = SoilClassifierApp; drawnow; delete(app); disp('GUI OK');"
 ```
 
-### 6-Step Manual Smoke Test Checklist
+### 7-Step Manual Smoke Test Checklist
 
-1. **Startup Preset & Badge Contrast:** Launch `SoilClassifierApp`. Confirm `'Sand with Silt (SP-SM)'` loads with **Green** `StatusLamp`, USCS `SP-SM`, AASHTO `A-2-4 (0)`, green `SuitabilityLabel` pill `SUITABLE (GOOD)`, and both plots rendered.
-2. **Preset, Project Switching & Amber Badge:** Switch **Target Construction Project** to `'Retaining Wall Backfill'` and confirm `SuitabilityLabel` turns Amber with dark charcoal text (`CAUTION (FAIR)`). Switch **Demo Preset** to `'High-Plasticity Clay (CH)'` (`D10`/`Cu`/`Cc` show `N/A`, badge turns Red for `Highway Subgrade`), then switch project to `'Earth Dam / Pond Liner'` (badge turns Green).
-3. **Non-Plastic Checkbox, Clear Inputs & Flow-Curve Warning:** Switch to `'Well-Graded Gravel (GW)'` (checkbox `Non-Plastic (NP) Soil` checks automatically, LL/PL tables disable, and Casagrande shows the centered `Non-Plastic (NP)` annotation). Test `Clear Inputs`, then enter an inverted LL flow curve (water content increasing with blow count) and verify `StatusLamp` turns **Amber** with an inline warning in the Atterberg panel. Test negative sieve weight to verify **Red** `StatusLamp` and `uialert`.
-4. **Tab 2 Batch CSV & Template/Help:** Open **2. Batch CSV Processor**, click **Download CSV Template** and **CSV Format Help**, then click **Import CSV...** and load `data/sample_borehole_batch.csv`. Verify `BH-01_1.5m` classifies as `A-2-4 (0)`, `BH-01_4.5m` shows `"NP"` in `LL (%)` / `PI (%)`, and the summary strip shows live `Suitable | Caution | Unsuitable` counts.
-5. **Borehole-to-Tab-1 Bridge:** Click row 2 (`BH-01_3.0m`) in `BatchTable`, confirm the **Selected Borehole Preview** panel updates, then click **Load Selected Row into Analyzer**. Confirm focus switches to Tab 1 with `Active Sample: BH-01_3.0m` (`CH` / `A-7-6 (16)`), and Tab 3 auto-populates `Sample / Borehole ID` (`BH-01_3.0m`) and `Depth (m)` (`3.0`).
-6. **Tab 3 Composite Report Export:** Open **3. Construction Advisory & Report Export**, edit `Project Name`, `Tested By`, and `Engineer Notes`, then click **Export Lab Report (PDF/PNG)** to generate a single-page light-mode report via `io.exportLabReport`.
+1. **Header 3-Tier Mode Switcher & 7 Presets:** Launch `SoilClassifierApp` (defaults to `2. Lab Classifier`). Confirm `TargetProjectDropDown` is hidden in Tiers 1–2 and visible only in `3. Site Pro`. Confirm header `PresetDropDown` and `RunButton` are hidden cleanly in `1. Soil Explorer` (which has its own synced preset picker and live recalculation) and visible in `2. Lab Classifier` and `3. Site Pro`. Confirm `PresetDropDown` lists all 7 presets from `io.getPresetCatalog()` plus `'Custom / Borehole Sample'`.
+2. **Tier 1 — Soil Explorer:** Click **1. Soil Explorer**. Select `'Silty Clay (CL-ML)'`, verify `Field Feel`, `Typical Source`, `Typical Role`, `Grain-Size Composition` stacked bar, and `USCS / AASHTO Decision Trace`. Drag `LL` and `PL` sliders (`LL=62, PL=24`) and confirm the red star moves live into `CH` (`Custom / Borehole Sample` activates), `StatusTextLabel` displays `'Warning'`, and `GlobalStatusLabel` states the active override. Click **Reset to Preset Plasticity** to restore `CL-ML`.
+3. **Tier 1 -> Tier 2 Direct-Override Handoff:** Drag a slider in Tier 1, then click **2. Lab Classifier**. Confirm the amber `StatusLamp`, `'Warning'` `StatusTextLabel`, inline notice in `AtterbergMetricsPanel`, persistent reason in `GlobalStatusLabel`, and the **Use Blow-Count Trials** button (`UseTrialsButton`). Click **Use Blow-Count Trials** to revert cleanly to `core.computeAtterberg`.
+4. **Tier 2 — Lab Classifier & Custom State Preservation:** Edit a sieve weight in `SieveTable`, verify `PresetDropDown.Value` switches to `'Custom / Borehole Sample'`, toggle `Hide/Show Decision Trace`, export a **Lab Sheet (PDF/PNG)** (`reportMode = 'lab'`), then click **3. Site Pro** and confirm your edited sieve weights stay intact.
+5. **Tier 3 — Depth-Aware Single-Sample Suitability:** Select `'High-Plasticity Clay (CH)'` and `'Shallow Building Foundation'`, set `Sample Depth (m)` to `10`, and verify Tab 1 (`DepthZone`) and Tab 3 (`DepthEditField`, `Compaction / Ground Improvement` recommending deep foundations/ground improvement instead of a sheepsfoot roller, and `ScopeNoteLabel`).
+6. **Tier 3 Tab 2 — Batch Borehole Profiler & Bridge:** Open **2. Batch Borehole Profiler**, import `data/sample_borehole_batch.csv`, verify the **Overall Borehole Profile Verdict** panel updates for `'Shallow Building Foundation'` (`BH-01_3.0m` `CH` warning referring to deeper `GW` bearing stratum) and updates live when switching to `'Earth Dam / Pond Liner'`. Select `BH-01_3.0m` and click **Load Selected Row into Analyzer** to verify `'Custom / Borehole Sample'` and `Depth = 3.0 m` sync back into Tab 1 & Tab 3.
+7. **Tier 3 Tab 3 — Composite Site Report Export:** Add `Engineer Notes` and click **Export Lab Report (PDF/PNG)** (`reportMode = 'site'`) to confirm a single-page light-mode report with full USCS group name wrapping, unclipped plot titles, `Depth Zone`, `Compaction / Ground Impr.`, and `scopeNote` footer.
+
+---
+
+## Architecture & Module Map
+
+| File | Responsibility |
+|---|---|
+| [`SoilClassifierApp.m`](../SoilClassifierApp.m) | 3-tier segmented header, shared sample state, Lab & SitePro tabs, thin callbacks, defensive error trapping |
+| [`+ui/buildExplorerPanel.m`](../+ui/buildExplorerPanel.m) | Builds Tier 1 `Soil Explorer` layout (Field Guide, Composition Bar, Plasticity Playground, Identity Banner, Live Traces, Charts) |
+| [`+ui/updateCompositionBar.m`](../+ui/updateCompositionBar.m) | Renders horizontal stacked `% Gravel` / `% Sand` / `% Fines` bar inside `CompositionAxes` |
+| [`+ui/updatePlots.m`](../+ui/updatePlots.m) | Renders theme-adaptive (`'dark'` / `'light'`) Semi-Log Gradation Curve & Casagrande Plasticity Chart (with centered NP annotation) |
+| [`+io/getPresetCatalog.m`](../+io/getPresetCatalog.m) | Returns the ordered 7-preset cell list and field-guide metadata table |
+| [`+io/loadPreset.m`](../+io/loadPreset.m) | Returns sieve/pan/LL/PL trial tables + `fieldFeel`, `commonUse`, `typicalSource` for all 7 presets |
+| [`+io/exportLabReport.m`](../+io/exportLabReport.m) | Exports light-mode composite PDF/PNG in `'lab'` mode or `'site'` mode (or legacy container handle) |
 
 ---
 
 ## Component Naming Reference
 
-Keep these exact App Designer component `Name` properties so callbacks stay aligned with [`README.md`](../README.md) and [`SoilClassifierApp.m`](../SoilClassifierApp.m):
-
 ### Header Bar
-| Component Type | Property Name | Purpose / Initial Values |
+| Component Type | Property Name | Purpose / Behavior |
 |---|---|---|
 | `uifigure` | `UIFigure` | Root window (`AutoResizeChildren = 'off'`) |
-| `uidropdown` | `PresetDropDown` | `'Sand with Silt (SP-SM)'`, `'High-Plasticity Clay (CH)'`, `'Well-Graded Gravel (GW)'` |
-| `uidropdown` | `TargetProjectDropDown` | `'Highway Subgrade'`, `'Shallow Building Foundation'`, `'Retaining Wall Backfill'`, `'Earth Dam / Pond Liner'` |
-| `uibutton` | `RunButton` | Primary trigger (`Run Classification & Advice`) |
-| `uilamp` | `StatusLamp` | Green `[0.09, 0.64, 0.29]` valid, Amber `[0.95, 0.70, 0.15]` flow-curve warning, Red `[0.86, 0.15, 0.15]` validation error |
+| `uibutton` | `ExplorerModeButton`, `LabModeButton`, `SiteProModeButton` | Segmented 3-tier mode switcher (`switchMode('Explorer' | 'Lab' | 'SitePro')`) |
+| `uidropdown` | `PresetDropDown` | 7 presets from `io.getPresetCatalog()` + `'Custom / Borehole Sample'`; hidden in `1. Soil Explorer` (synced panel picker replaces it) |
+| `uidropdown` | `TargetProjectDropDown` | Visible & enabled only in `3. Site Pro` (`Highway Subgrade`, `Shallow Building Foundation`, `Retaining Wall Backfill`, `Earth Dam / Pond Liner`) |
+| `uibutton` | `RunButton` | Triggers `runAnalysis` across the shared active sample state; hidden in `1. Soil Explorer` (live recalculation) |
+| `uilabel` / `uilamp` | `StatusTextLabel`, `StatusLamp` | Dynamic text (`'Valid'`, `'Warning'`, `'Input Error'`) + Green/Amber/Red lamp, both carrying a multi-line tooltip with active detail and Status Legend via `setAppStatus` |
+| `uipanel` / `uilabel` | `GlobalStatusPanel`, `GlobalStatusLabel` | Persistent bottom status strip in `MainGrid` Row 3 showing the exact 1-line status reason across all 3 tiers (`setAppStatus`) |
 
-### Tab 1 — Single-Sample Analyzer (`SingleSampleTab`)
+### Tier 1 — Soil Explorer (`app.ExplorerUI.*`, built by `+ui/buildExplorerPanel.m`)
+| Component Type | Property Name | Purpose |
+|---|---|---|
+| `uipanel` | `ExplorerUI.RootPanel` | Visible only in `'Explorer'` mode |
+| `uidropdown` | `ExplorerUI.PresetDropDown` | Synced two-way with header `PresetDropDown` |
+| `uilabel` | `ExplorerUI.SourceValueLabel`, `FieldFeelValueLabel`, `CommonUseValueLabel` | Plain-English preset field guide |
+| `uiaxes` | `ExplorerUI.CompositionAxes` | Stacked grain-size composition bar (`ui.updateCompositionBar`) |
+| `uicheckbox`, `uislider`, `uibutton` | `ExplorerUI.NonPlasticCheckBox`, `LLSlider`, `PLSlider`, `ResetPlasticityButton` | Live direct LL/PL override (`core.buildDirectAtterberg`) with `PL <= LL` auto-clamping |
+| `uilabel`, `uitextarea`, `uiaxes` | `USCSSymbolLabel`, `AASHTOLabel`, `USCSTraceTextArea`, `AASHTOTraceTextArea`, `GradationAxes`, `CasagrandeAxes` | Live identity, step-by-step `decisionTrace`, and dual charts |
+
+### Tier 2 & Tier 3 — Single-Sample Workbench (`SingleSampleTab`)
 | Component Type | Property Name | Purpose / Table Schema |
 |---|---|---|
 | `uilabel` / `uibutton` | `ActiveSampleLabel`, `ClearInputsButton` | Displays active sample/borehole label and resets manual lab inputs |
-| `uitable` | `SieveTable` | Cell-backed (`table2cell`) columns `Sieve`, `Opening_mm`, `Retained_g`; `ColumnFormat = {'char', 'shortg', 'shortg'}`, `ColumnEditable = [false, true, true]` |
+| `uieditfield` (text) | `Tab1DepthEditField` | Visible in `3. Site Pro` only; synced two-way with Tab 3 `DepthEditField` and `SampleDepth_m` |
+| `uitable` | `SieveTable` | Cell-backed (`table2cell`) columns `Sieve`, `Opening_mm`, `Retained_g`; `ColumnFormat = {'char', 'shortg', 'shortg'}` |
 | `uieditfield` (numeric) | `PanEditField` | Pan mass in grams (`Pan (g)`) |
-| `uicheckbox` | `NonPlasticCheckBox` | `'Non-Plastic (NP) Soil'` — clears & disables `LLTable`, `PLTable`, and row buttons |
-| `uitable` | `LLTable` | Cell-backed (`table2cell`) columns `Blows`, `WaterContent`; `ColumnFormat = {'shortg', 'bank'}`, `ColumnEditable = [true, true]` |
-| `uitable` | `PLTable` | Cell-backed (`table2cell`) column `WaterContent`; `ColumnFormat = {'bank'}`, `ColumnEditable = true` |
-| `uibutton` | `AddLLRowButton` / `RemoveLLRowButton` | Add/remove Liquid Limit trial rows |
-| `uibutton` | `AddPLRowButton` / `RemovePLRowButton` | Add/remove Plastic Limit trial rows |
-| `uilabel` | `USCSSymbolLabel`, `USCSNameLabel` | Displays `uscs.symbol` and `uscs.name` (`uscs.soilType`) |
-| `uilabel` | `AASHTOLabel`, `AASHTODescLabel` | Displays `aash.fullCode` and `aash.desc` |
-| `uipanel` / `uilabel` | `SuitabilityPanel`, `SuitabilityProjectLabel`, `SuitabilityLabel` | `SuitabilityLabel` is an explicit color-coded `uilabel` pill (`BackgroundColor = adv.badgeColor`, white on green/red, dark charcoal on amber) |
-| `uilabel` | `GravelMetricLabel`, `SandMetricLabel`, `FinesMetricLabel`, `D10MetricLabel`, `D30MetricLabel`, `D60MetricLabel`, `CuMetricLabel`, `CcMetricLabel` | Gradation KPI readout (`grad.gravelPct`, `sandPct`, `finesPct`, `D10`, `D30`, `D60`, `Cu`, `Cc`) |
-| `uilabel` | `LLMetricLabel`, `PLMetricLabel`, `PIMetricLabel`, `R2MetricLabel`, `AtterbergWarningLabel` | Atterberg KPI readout (`NP` when non-plastic) + inline amber flow-curve reliability warning |
-| `uiaxes` | `GradationAxes`, `CasagrandeAxes` | Passed directly to `ui.updatePlots(app.GradationAxes, app.CasagrandeAxes, grad, att, uscs)` |
+| `uicheckbox` | `NonPlasticCheckBox` | Synced with `ExplorerUI.NonPlasticCheckBox`; clears & disables LL/PL trial tables |
+| `uitable` | `LLTable`, `PLTable` | Cell-backed (`table2cell`) trial tables (`ColumnFormat = {'shortg', 'bank'}` and `{'bank'}`) |
+| `uipanel` / `uilabel` | `SuitabilityPanel`, `SuitabilityLabel`, `SuitabilityDepthZoneLabel` | Visible in `3. Site Pro` only; displays color-coded verdict pill and `adv.depthZone` |
+| `uipanel` / `uibutton` | `LabActionsPanel`, `ToggleLabTraceButton`, `ExportLabSheetButton` | Visible in `2. Lab Classifier` only; collapses trace or exports `'lab'` PDF/PNG |
+| `uilabel` / `uibutton` | `AtterbergWarningLabel`, `UseTrialsButton` | Shows amber flow-curve warning or Tier 1 direct-override notice + button to revert to `core.computeAtterberg` |
+| `uipanel` / `uitextarea` | `LabTracePanel`, `LabUSCSTraceTextArea`, `LabAASHTOTraceTextArea` | Compact toggleable step-by-step `decisionTrace` in `2. Lab Classifier` |
 
-### Tab 2 — Batch CSV Processor (`BatchCSVTab`)
+### Tier 3 — Tab 2 (`BatchCSVTab`) & Tab 3 (`AdvisoryTab`)
 | Component Type | Property Name | Purpose |
 |---|---|---|
-| `uibutton` | `ImportCSVButton` | Opens `uigetfile('*.csv')` defaulting to `data/sample_borehole_batch.csv` |
-| `uibutton` | `DownloadTemplateButton`, `CSVHelpButton` | Generates `soil_batch_template.csv` and opens the CSV schema/units help alert |
-| `uibutton` | `LoadToAnalyzerButton`, `ExportBatchButton` | Loads the selected borehole row into Tab 1 (`loadBoreholeIntoAnalyzer`) or exports `BatchDisplayTable` via `writetable` |
-| `uilabel` | `BatchFileLabel` | Loaded CSV filename, sample count, and active project |
-| `uitable` | `BatchTable` | Displays `SampleID`, `USCS`, `SoilName`, `AASHTO`, `LL_pct` (`"NP"` if non-plastic), `PI_pct` (`"NP"` if non-plastic), `Suitability`, `Roller`; `CellSelectionCallback` tracks active borehole |
-| `uilabel` | `BatchStatusLabel`, `BatchSuitableCountLabel`, `BatchCautionCountLabel`, `BatchUnsuitableCountLabel` | Live batch summary strip (`X Suitable`, `Y Caution`, `Z Unsuitable`) |
-| `uipanel` / `uilabel` | `BatchPreviewPanel`, `PreviewSampleValueLabel`, `PreviewReasonValueLabel`, `PreviewStabValueLabel` | Live engineering rationale & stabilization preview for the selected borehole |
-
-### Tab 3 — Construction Advisory & Report Export (`AdvisoryTab`)
-| Component Type | Property Name | Purpose |
-|---|---|---|
-| `uipanel` / `uilabel` | `AdvisoryBannerPanel`, `AdvisoryHeaderLabel`, `AdvisoryContextLabel` | `AdvisoryHeaderLabel` is an explicit color-coded `uilabel` banner (`BackgroundColor = adv.badgeColor`) |
-| `uilabel` | `AdvVerdictValueLabel`, `AdvReasonValueLabel`, `AdvDrainageValueLabel`, `AdvSwellValueLabel`, `AdvRollerValueLabel`, `AdvStabilizationValueLabel`, `AdvStrengthValueLabel` | Structured engineering advisory fields |
-| `uieditfield` / `uitextarea` | `ProjectNameEditField`, `SampleIDEditField`, `DepthEditField`, `TestedByEditField`, `EngineerNotesTextArea` | Editable sample metadata & engineer notes included in composite PDF/PNG export |
-| `uibutton` | `ExportReportButton` | Calls `io.exportLabReport(app.buildReportData(), outPath)` for single-page light-mode PDF/PNG export |
+| `uipanel` / `uilabel` / `uitextarea` | `BoreholeProfilePanel`, `ProfileRatingLabel`, `ProfileHeadlineLabel`, `ProfileGoverningLabel`, `ProfileRationaleLabel`, `ProfileRecsTextArea` | Displays `core.evaluateBoreholeProfile(rawSamples, targetProject)` stratigraphic verdict & recommendations |
+| `uibutton` / `uitable` | `ImportCSVButton`, `DownloadTemplateButton`, `CSVHelpButton`, `LoadToAnalyzerButton`, `ExportBatchButton`, `BatchTable` | Batch CSV import, template/help, borehole preview, borehole-to-Tab-1 bridge, and explicit `BatchTable.ColumnWidth` giving flexible `'1x'` width to `Compaction / Improvement` |
+| `uilabel` | `AdvRollerValueLabel`, `ScopeNoteLabel` | Displays `adv.groundImprovement` (`Compaction / Ground Improvement:`) and `adv.scopeNote` disclaimer footer |
+| `uieditfield` / `uitextarea` | `ProjectNameEditField`, `SampleIDEditField`, `DepthEditField`, `TestedByEditField`, `EngineerNotesTextArea` | Editable metadata (`Sample / BH ID:` widened to avoid truncation) included in `'site'` and `'lab'` PDF exports |
 
 ---
 
-## Thin Callbacks for Native `.mlapp` Mirroring
-
-If building a native `.mlapp` in App Designer, keep all math, plotting, and file I/O inside `+core`, `+io`, and `+ui`. Add private properties (`ProjectRoot`, `LastBatchFilePath`, `BatchResultsTable`, `BatchDisplayTable`, `BatchRawSamples`, `SelectedBatchRow`, `LastGrad`, `LastAtt`, `LastUSCS`, `LastAASHTO`, `LastAdvice`) and paste these thin methods:
-
-### 1. Helper Methods (`Access = private`)
+## Key Thin Callbacks for Native `.mlapp` Mirroring
 
 ```matlab
-function fg = getBadgeFontColor(~, rating)
-    if contains(upper(char(rating)), 'CAUTION')
-        fg = [0.12, 0.14, 0.18]; % Dark charcoal on amber
-    else
-        fg = [1.00, 1.00, 1.00]; % White on green/red
-    end
-end
-
-function vec = extractNumericCol(~, data, colIdx, colName)
-    if isempty(data)
-        vec = zeros(0, 1);
-    elseif istable(data)
-        vec = double(data.(colName)(:));
-    elseif iscell(data)
-        vec = nan(size(data, 1), 1);
-        for k = 1:size(data, 1)
-            val = data{k, colIdx};
-            if isnumeric(val) && ~isempty(val)
-                vec(k) = double(val(1));
-            elseif (ischar(val) || isstring(val)) && ~isempty(strtrim(char(val)))
-                vec(k) = str2double(strtrim(char(val)));
-            end
-        end
-    else
-        vec = double(data(:, colIdx));
-    end
-end
-
 function runAnalysis(app)
     openings = app.extractNumericCol(app.SieveTable.Data, 2, 'Opening_mm');
     retained = app.extractNumericCol(app.SieveTable.Data, 3, 'Retained_g');
-    llBlows  = app.extractNumericCol(app.LLTable.Data,    1, 'Blows');
-    llWater  = app.extractNumericCol(app.LLTable.Data,    2, 'WaterContent');
-    plWater  = app.extractNumericCol(app.PLTable.Data,    1, 'WaterContent');
-    project  = app.TargetProjectDropDown.Value;
-
     grad = core.computeGradation(openings, retained, app.PanEditField.Value);
-    att  = core.computeAtterberg(llBlows, llWater, plWater);
+
+    if app.IsDirectAtterbergOverride
+        att = core.buildDirectAtterberg(app.DirectLL, app.DirectPL, app.DirectIsNP);
+    else
+        llBlows = app.extractNumericCol(app.LLTable.Data, 1, 'Blows');
+        llWater = app.extractNumericCol(app.LLTable.Data, 2, 'WaterContent');
+        plWater = app.extractNumericCol(app.PLTable.Data, 1, 'WaterContent');
+        att = core.computeAtterberg(llBlows, llWater, plWater);
+    end
+
     uscs = core.classifyUSCS(grad, att);
     aash = core.classifyAASHTO(grad, att);
-    adv  = core.evaluateSuitability(uscs, aash, grad, att, project);
-
-    app.LastGrad = grad; app.LastAtt = att;
-    app.LastUSCS = uscs; app.LastAASHTO = aash; app.LastAdvice = adv;
-
-    badgeFg = app.getBadgeFontColor(adv.rating);
-    app.USCSSymbolLabel.Text             = char(uscs.symbol);
-    app.USCSNameLabel.Text               = sprintf('%s (%s)', char(uscs.name), char(uscs.soilType));
-    app.AASHTOLabel.Text                 = aash.fullCode;
-    app.AASHTODescLabel.Text             = char(aash.desc);
-    app.SuitabilityProjectLabel.Text     = upper(char(adv.targetProject));
-    app.SuitabilityLabel.Text            = char(adv.rating);
-    app.SuitabilityLabel.BackgroundColor = adv.badgeColor;
-    app.SuitabilityLabel.FontColor       = badgeFg;
-
-    app.AdvisoryHeaderLabel.Text            = sprintf('%s  -  %s', char(adv.rating), char(adv.targetProject));
-    app.AdvisoryHeaderLabel.BackgroundColor = adv.badgeColor;
-    app.AdvisoryHeaderLabel.FontColor       = badgeFg;
-
-    ui.updatePlots(app.GradationAxes, app.CasagrandeAxes, grad, att, uscs);
-
-    if ~isempty(att.llBlows) && (~isnan(att.slope) && att.slope >= 0 || ~isnan(att.R2) && att.R2 < 0.85)
-        app.StatusLamp.Color = [0.95, 0.70, 0.15]; % Amber quality warning
-        app.AtterbergWarningLabel.Text = 'Warning: Check LL flow-curve slope / R^2 reliability.';
-    else
-        app.StatusLamp.Color = [0.09, 0.64, 0.29]; % Green
-        app.AtterbergWarningLabel.Text = '';
-    end
-end
-
-function handleError(app, ME)
-    app.StatusLamp.Color = [0.86, 0.15, 0.15]; % Red
-    uialert(app.UIFigure, ME.message, 'Input Validation Error');
+    adv  = core.evaluateSuitability(uscs, aash, grad, att, app.TargetProjectDropDown.Value, app.SampleDepth_m);
+    % Update KPIs, decisionTrace areas, depth-aware advisory, ui.updatePlots, and ui.updateCompositionBar
 end
 ```
-
-### 2. Batch CSV & Borehole-to-Tab-1 Bridge Callbacks
-
-```matlab
-function ImportCSVButtonPushed(app, event)
-    try
-        defaultCsv = fullfile(app.ProjectRoot, 'data', 'sample_borehole_batch.csv');
-        if ~isfile(defaultCsv), defaultCsv = fullfile(app.ProjectRoot, '*.csv'); end
-        [fileName, folderPath] = uigetfile({'*.csv', 'CSV Files (*.csv)'}, 'Select Batch Soil CSV File', defaultCsv);
-        if isequal(fileName, 0), return; end
-
-        filePath = fullfile(folderPath, fileName);
-        [summaryTbl, rawSamples] = io.importBatchCSV(filePath, app.TargetProjectDropDown.Value);
-        app.LastBatchFilePath        = filePath;
-        app.BatchResultsTable        = summaryTbl;
-        app.BatchRawSamples          = rawSamples;
-        app.BatchTable.Data          = summaryTbl; % Or formatted display table with "NP"
-        app.SelectedBatchRow         = 1;
-        app.LoadToAnalyzerButton.Enable = 'on';
-        app.ExportBatchButton.Enable    = 'on';
-        app.StatusLamp.Color            = [0.09, 0.64, 0.29];
-    catch ME
-        app.handleError(ME);
-    end
-end
-
-function BatchTableCellSelection(app, event)
-    try
-        if isempty(event) || isempty(event.Indices) || isempty(app.BatchRawSamples), return; end
-        dispRow = event.Indices(1, 1);
-        tblData = app.BatchTable.DisplayData;
-        if isempty(tblData), tblData = app.BatchTable.Data; end
-        selectedID = string(tblData.SampleID(dispRow));
-        matchIdx = find(string({app.BatchRawSamples.SampleID}) == selectedID, 1, 'first');
-        if ~isempty(matchIdx)
-            app.SelectedBatchRow = matchIdx;
-        end
-    catch ME
-        app.handleError(ME);
-    end
-end
-
-function LoadToAnalyzerButtonPushed(app, event)
-    try
-        s = app.BatchRawSamples(app.SelectedBatchRow);
-        app.SieveTable.Data  = table2cell(s.sieveTable);
-        app.PanEditField.Value = s.pan_g;
-        app.LLTable.Data     = table2cell(s.llTable); % Use cell(0, 2) if empty
-        app.PLTable.Data     = table2cell(s.plTable); % Use cell(0, 1) if empty
-        app.NonPlasticCheckBox.Value = isempty(s.llTable);
-        app.SampleIDEditField.Value  = char(s.SampleID);
-        app.runAnalysis();
-        app.TabGroup.SelectedTab = app.SingleSampleTab;
-    catch ME
-        app.handleError(ME);
-    end
-end
-```
-
-### 3. Composite Light-Mode Report Export Callback
-
-```matlab
-function ExportReportButtonPushed(app, event)
-    try
-        [fileName, folderPath] = uiputfile({'*.pdf', 'PDF Report (*.pdf)'; '*.png', 'PNG Image (*.png)'}, ...
-            'Export Lab Report', fullfile(app.ProjectRoot, 'SoilClassificationReport.pdf'));
-        if isequal(fileName, 0), return; end
-
-        reportData = struct( ...
-            'grad', app.LastGrad, 'att', app.LastAtt, ...
-            'uscs', app.LastUSCS, 'aash', app.LastAASHTO, 'adv', app.LastAdvice, ...
-            'meta', struct( ...
-                'projectName', app.ProjectNameEditField.Value, ...
-                'sampleID',    app.SampleIDEditField.Value, ...
-                'depth',       app.DepthEditField.Value, ...
-                'testedBy',    app.TestedByEditField.Value, ...
-                'notes',       strjoin(string(app.EngineerNotesTextArea.Value), ' ')));
-
-        io.exportLabReport(reportData, fullfile(folderPath, fileName));
-        app.StatusLamp.Color = [0.09, 0.64, 0.29];
-    catch ME
-        app.handleError(ME);
-    end
-end
-```
-
----
-
-## Dark-Theme & Composite Export Notes
-
-* **Dark-Theme Badges:** MATLAB Dark Theme overrides `uipanel.BackgroundColor`. Always apply `adv.badgeColor` to an explicit `uilabel` pill/banner (`SuitabilityLabel`, `AdvisoryHeaderLabel`) rather than relying solely on the parent `uipanel`, and pair Amber (`CAUTION`) backgrounds with dark charcoal `[0.12, 0.14, 0.18]` text.
-* **Theme-Adaptive Plots (`+ui/updatePlots.m`):** `ui.updatePlots(axGrad, axCasa, grad, att, uscs, themeMode)` defaults to `'dark'` on dark UI axes (gold `D10`/`D30`/`D60` labels, light-slate `CL-ML` bounds, centered `Non-Plastic (NP)` annotation) and switches cleanly to `'light'` when called by `io.exportLabReport` for white-background PDF/PNG reports.
-* **Single-Page Composite Export (`+io/exportLabReport.m`):** Passing a `reportData` struct generates a clean, letter-portrait light-mode report figure (metadata, KPIs, both plots in `'light'` mode, advisory, and engineer notes) and exports vector PDF or 200-DPI PNG via `exportgraphics` inside an `onCleanup` guard. Legacy `io.exportLabReport(figHandle, outPath)` calls remain supported.

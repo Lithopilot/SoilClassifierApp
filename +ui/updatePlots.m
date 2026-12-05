@@ -46,8 +46,19 @@ function updatePlots(axGrad, axCasa, grad, att, uscs, themeMode)
         if ~isnan(dVals(k))
             plot(axGrad, dVals(k), pVals(k), 's', 'MarkerSize', 8, ...
                 'MarkerEdgeColor', [0.85, 0.47, 0.02], 'MarkerFaceColor', [0.98, 0.75, 0.14]);
-            text(axGrad, dVals(k), pVals(k) + 4, sprintf('%s=%.2f', dLabels{k}, dVals(k)), ...
-                'FontSize', 8, 'FontWeight', 'bold', 'Color', dTextColor);
+            if dVals(k) < 0.15
+                % XDir is reversed ([0.05, 100]): shift slightly left (> mm) and right-align so text grows leftward inside border
+                xTxt   = max(dVals(k) * 1.15, 0.065);
+                yTxt   = pVals(k) + 4.5;
+                hAlign = 'right';
+            else
+                xTxt   = dVals(k);
+                yTxt   = pVals(k) + 4;
+                hAlign = 'left';
+            end
+            text(axGrad, xTxt, yTxt, sprintf('%s=%.2f', dLabels{k}, dVals(k)), ...
+                'FontSize', 8, 'FontWeight', 'bold', 'Color', dTextColor, ...
+                'HorizontalAlignment', hAlign);
         end
     end
 
