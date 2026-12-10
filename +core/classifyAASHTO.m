@@ -72,9 +72,15 @@ function aash = classifyAASHTO(grad, att)
     traceSteps(end+1, 1) = ['2. Subgroup screening: ' screenNote];
 
     % Group Index (GI) Calculation per AASHTO M 145
-    if ismember(grp, {'A-1-a', 'A-1-b', 'A-3', 'A-2-4', 'A-2-5'})
+    isNPNoLL = isfield(att, 'isNonPlastic') && att.isNonPlastic && ...
+        (~isfield(att, 'llBlows') || isempty(att.llBlows));
+    if ismember(grp, {'A-1-a', 'A-1-b', 'A-3', 'A-2-4', 'A-2-5'}) || isNPNoLL
         GI = 0;
-        giNote = sprintf('Group %s carries fixed Group Index GI = 0.', grp);
+        if isNPNoLL && ~ismember(grp, {'A-1-a', 'A-1-b', 'A-3', 'A-2-4', 'A-2-5'})
+            giNote = 'Non-Plastic soil without LL carries GI = 0 per AASHTO M 145 Sec. 7.1.6.';
+        else
+            giNote = sprintf('Group %s carries fixed Group Index GI = 0.', grp);
+        end
     elseif ismember(grp, {'A-2-6', 'A-2-7'})
         GI = round(0.01 * (p200 - 15.0) * (PI - 10.0));
         GI = max(0, GI);

@@ -1,13 +1,12 @@
 function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
 % IMPORTBATCHCSV Reads a multi-sample CSV file and classifies all rows at once.
 %   [resultsTable, rawSamples] = io.importBatchCSV(csvFilePath, targetProject)
-%   Parses optional Depth_m column or SampleID depth suffix (e.g. BH-01_3.0m)
-%   and passes depth_m to core.evaluateSuitability.
 %   Maintained by: Kael Chiong (Backend & QA Lead)
 
     if nargin < 2 || isempty(targetProject)
         targetProject = 'Highway Subgrade';
     end
+    targetProject = char(targetProject);
 
     if ~isfile(csvFilePath)
         error('BatchIO:FileNotFound', 'Selected CSV file does not exist.');
@@ -30,8 +29,6 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
                   'S_12_5', 'S_9_5', 'S_4_75', 'S_2_36', 'S_2_0', 'S_1_18', ...
                   'S_0_6', 'S_0_425', 'S_0_355', 'S_0_25', 'S_0_15', 'S_0_075'};
 
-    depthColIdx = find(strcmpi(raw.Properties.VariableNames, 'Depth_m'), 1);
-
     SampleID    = strings(nRows, 1);
     USCS        = strings(nRows, 1);
     SoilName    = strings(nRows, 1);
@@ -43,7 +40,6 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
 
     rawSamples = repmat(struct( ...
         'SampleID',   "", ...
-        'depth_m',    NaN, ...
         'sieveTable', table(), ...
         'pan_g',      0, ...
         'llTable',    table(), ...
@@ -56,14 +52,6 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
 
     for r = 1:nRows
         SampleID(r) = strtrim(string(raw.SampleID(r)));
-
-        depth_m = NaN;
-        if ~isempty(depthColIdx)
-            depth_m = extractNum(raw.(raw.Properties.VariableNames{depthColIdx}), r);
-        end
-        if isnan(depth_m) || depth_m < 0
-            depth_m = parseDepthFromSampleID(SampleID(r));
-        end
 
         retained = zeros(numel(sieveCols), 1);
         for c = 1:numel(sieveCols)
@@ -79,11 +67,11 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
         att  = core.computeAtterberg(llBlows, llWater, plWater);
         uscs = core.classifyUSCS(grad, att);
         aash = core.classifyAASHTO(grad, att);
-        adv  = core.evaluateSuitability(uscs, aash, grad, att, targetProject, depth_m);
+        adv  = core.evaluateSuitability(uscs, aash, grad, att, targetProject);
 
-        USCS(r)        = uscs.symbol;
-        SoilName(r)    = uscs.name;
-        AASHTO(r)      = aash.fullCode;
+        USCS(r)     = uscs.symbol;
+        SoilName(r) = uscs.name;
+        AASHTO(r)   = aash.fullCode;
         if att.isNonPlastic && isempty(att.llBlows)
             LL_pct(r) = NaN;
             PI_pct(r) = NaN;
@@ -91,6 +79,7 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
             LL_pct(r) = round(att.LL, 2);
             PI_pct(r) = round(att.PI, 2);
         end
+
         Suitability(r) = adv.rating;
         Roller(r)      = adv.rollerType;
 
@@ -98,7 +87,6 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
         validPL = ~isnan(plWater) & (plWater > 0);
 
         rawSamples(r).SampleID   = SampleID(r);
-        rawSamples(r).depth_m    = depth_m;
         rawSamples(r).sieveTable = table(sieveNames, opening_mm, retained, ...
             'VariableNames', {'Sieve', 'Opening_mm', 'Retained_g'});
         rawSamples(r).pan_g      = pan_g;
@@ -116,16 +104,6 @@ function [resultsTable, rawSamples] = importBatchCSV(csvFilePath, targetProject)
     resultsTable = table(SampleID, USCS, SoilName, AASHTO, LL_pct, PI_pct, Suitability, Roller);
 end
 
-function d = parseDepthFromSampleID(sampleID)
-    % PARSEDEPTHFROMSAMPLEID Extract numeric depth (m) from suffixes like '_3.0m' or '_12m'.
-    tok = regexp(char(sampleID), '(?:^|[_\-\s])(\d+(?:\.\d+)?)\s*m(?=$|[^A-Za-z0-9])', 'tokens', 'once');
-    if isempty(tok)
-        d = NaN;
-    else
-        d = str2double(tok{1});
-    end
-end
-
 function val = extractNum(col, rowIdx)
     % EXTRACTNUM Safely convert numeric, cell, or string table entries to double.
     if iscell(col)
@@ -137,6 +115,10 @@ function val = extractNum(col, rowIdx)
     if isnumeric(entry)
         val = double(entry);
     elseif isstring(entry) || ischar(entry)
+        if isstring(entry) && ismissing(entry)
+            val = NaN;
+            return;
+        end
         txt = strtrim(char(entry));
         if isempty(txt)
             val = NaN;

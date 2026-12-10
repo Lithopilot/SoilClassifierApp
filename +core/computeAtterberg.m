@@ -35,13 +35,13 @@ function att = computeAtterberg(llBlows, llWaterContent, plWaterContent)
     end
 
     if numel(llBlows) < 2
-        error('Atterberg:InsufficientLL', 'Enter at least 2 valid Liquid Limit trials (Blows and Water Content %).');
+        error('Atterberg:InsufficientLL', '%s', 'Enter at least 2 valid Liquid Limit trials (Blows and Water Content %).');
     end
     if numel(unique(llBlows)) < 2
         error('Atterberg:DuplicateBlows', 'Liquid Limit trials must have at least 2 distinct blow counts.');
     end
     if isempty(plWaterContent)
-        error('Atterberg:InsufficientPL', 'Enter at least 1 valid Plastic Limit water content (%).');
+        error('Atterberg:InsufficientPL', '%s', 'Enter at least 1 valid Plastic Limit water content (%).');
     end
 
     % Semi-log linear regression: w = m * log10(N) + b

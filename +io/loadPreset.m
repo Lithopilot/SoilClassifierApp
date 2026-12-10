@@ -1,6 +1,6 @@
 function preset = loadPreset(presetName)
 % LOADPRESET Returns ready-to-use laboratory test data and field metadata
-%   for all 7 built-in soil classification presets.
+%   for all 12 built-in soil classification presets.
 %   Maintained by: Kael Chiong (Backend & QA Lead)
 
     sieveNames = {
@@ -85,6 +85,56 @@ function preset = loadPreset(presetName)
             fieldFeel     = "Slightly gritty-to-silky fine soil with weak plasticity; plots inside the borderline hatched zone above the A-Line.";
             commonUse     = "Borderline subgrade or semi-pervious embankment fill requiring careful OMC compaction and drainage control.";
             typicalSource = "Alluvial silty clay / weathered shale residuum";
+
+        case 'Well-Graded Sand (SW)'
+            retained_g    = [0; 0; 0; 0; 0; 15; 35; 50; 80; 100; 120; 220; 140; 60; 40; 50; 40; 20];
+            pan_g         = 30.0;
+            llBlows       = [];
+            llWater       = [];
+            plWater       = [];
+            fieldFeel     = "Clean, wide-ranging coarse-to-fine sand with minor gravel; non-cohesive, freely draining, and compacts densely.";
+            commonUse     = "High-grade concrete sand, engineered structural fill, retaining wall backfill, and stable roadbed subbase.";
+            typicalSource = "River channel / alluvial sand bar deposit";
+
+        case 'Poorly-Graded Sand (SP)'
+            retained_g    = [0; 0; 0; 0; 0; 0; 0; 0; 0; 0; 0; 0; 50; 150; 250; 380; 130; 15];
+            pan_g         = 25.0;
+            llBlows       = [];
+            llWater       = [];
+            plWater       = [];
+            fieldFeel     = "Uniform, fine-to-medium rounded sand grains of nearly identical size; falls apart completely when dry and drains rapidly.";
+            commonUse     = "Free-draining filter/backfill material; check seismic liquefaction potential when loose and saturated below shallow footings.";
+            typicalSource = "Coastal beach / wind-blown dune sand";
+
+        case 'Silty Sand (SM)'
+            retained_g    = [0; 0; 0; 0; 0; 0; 20; 30; 60; 70; 80; 90; 100; 90; 60; 70; 50; 40];
+            pan_g         = 240.0;
+            llBlows       = [13; 19; 27; 37];
+            llWater       = [33.80; 32.25; 30.80; 29.50];
+            plWater       = [24.85; 25.15; 25.00];
+            fieldFeel     = "Gritty sand mixed with dusty, low-plasticity silt fines; slightly cohesive when damp but crumbles easily when dry.";
+            commonUse     = "Common general embankment and subgrade soil; moderate drainage and sensitive to moisture changes during compaction.";
+            typicalSource = "Alluvial valley / weathered granitic silty sand";
+
+        case 'Clayey Gravel (GC)'
+            retained_g    = [0; 30; 50; 70; 90; 80; 75; 65; 60; 45; 40; 35; 30; 25; 20; 25; 20; 20];
+            pan_g         = 220.0;
+            llBlows       = [14; 20; 27; 36];
+            llWater       = [38.90; 37.15; 35.65; 34.25];
+            plWater       = [17.90; 18.15; 17.95];
+            fieldFeel     = "Coarse angular-to-subrounded gravel stones coated in sticky plastic clay binder; drains poorly once compacted.";
+            commonUse     = "Effective low-permeability embankment/pond liner borrow and rural unpaved road surfacing; poor free-draining wall backfill.";
+            typicalSource = "Philippine lateritic hillside / residual weathered gravel";
+
+        case 'Elastic Silt (MH)'
+            retained_g    = [0; 0; 0; 0; 0; 0; 0; 0; 0; 0; 5; 5; 10; 14; 15; 20; 30; 45];
+            pan_g         = 456.0;
+            llBlows       = [14; 21; 28; 37];
+            llWater       = [66.60; 63.35; 61.10; 58.95];
+            plWater       = [39.85; 40.20; 39.95];
+            fieldFeel     = "Spongy, velvety fine silt with high liquid limit but low toughness; feels micaceous or springy when pressed wet.";
+            commonUse     = "Highly compressible, troublesome subgrade and foundation soil; typically requires stabilization, undercut, or deep support.";
+            typicalSource = "Volcanic ash / weathered tuffaceous micaceous silt";
 
         otherwise
             error('Preset:Unknown', 'Unknown sample preset: %s', presetName);

@@ -1,9 +1,8 @@
 classdef SoilClassifierApp < matlab.apps.AppBase
     % SOILCLASSIFIERAPP Geotechnical Soil Classification & Decision Support System.
-    %   3-Tier Progressive Disclosure AppBase GUI:
-    %     1. Soil Explorer  - Interactive plasticity playground & decision traces
-    %     2. Lab Classifier - Standard ASTM D2487 / AASHTO M 145 lab workbench
-    %     3. Site Pro       - Depth-aware suitability, borehole profiler & advisory
+    %   2-Mode Progressive Disclosure AppBase GUI:
+    %     1. Soil Explorer         - Interactive plasticity playground & decision traces
+    %     2. Lab & Site Workbench  - Single-sample lab/site analyzer, batch CSV & advisory
     %
     %   Launch via:
     %       app = SoilClassifierApp;
@@ -18,8 +17,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         SubtitleLabel              matlab.ui.control.Label
         ModeSwitcherGrid           matlab.ui.container.GridLayout
         ExplorerModeButton         matlab.ui.control.Button
-        LabModeButton              matlab.ui.control.Button
-        SiteProModeButton          matlab.ui.control.Button
+        WorkbenchModeButton        matlab.ui.control.Button
         PresetControlGrid          matlab.ui.container.GridLayout
         PresetDropDownLabel        matlab.ui.control.Label
         PresetDropDown             matlab.ui.control.DropDown
@@ -37,7 +35,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         ExplorerUI                 struct = struct()
         TabGroup                   matlab.ui.container.TabGroup
 
-        % Tab 1: Single-Sample Analyzer (shared across Tier 2 & Tier 3)
+        % Tab 1: Single-Sample Analyzer
         SingleSampleTab            matlab.ui.container.Tab
         SingleTabGrid              matlab.ui.container.GridLayout
         InputPanel                 matlab.ui.container.Panel
@@ -45,9 +43,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         SampleActionGrid           matlab.ui.container.GridLayout
         ActiveSampleLabel          matlab.ui.control.Label
         ClearInputsButton          matlab.ui.control.Button
-        Tab1DepthGrid              matlab.ui.container.GridLayout
-        Tab1DepthLabel             matlab.ui.control.Label
-        Tab1DepthEditField         matlab.ui.control.EditField
         SieveTableLabel            matlab.ui.control.Label
         SieveTable                 matlab.ui.control.Table
         PanGrid                    matlab.ui.container.GridLayout
@@ -79,11 +74,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         SuitabilityGrid            matlab.ui.container.GridLayout
         SuitabilityProjectLabel    matlab.ui.control.Label
         SuitabilityLabel           matlab.ui.control.Label
-        SuitabilityDepthZoneLabel  matlab.ui.control.Label
-        LabActionsPanel            matlab.ui.container.Panel
-        LabActionsGrid             matlab.ui.container.GridLayout
         ToggleLabTraceButton       matlab.ui.control.Button
-        ExportLabSheetButton       matlab.ui.control.Button
         GradationMetricsPanel      matlab.ui.container.Panel
         GradationMetricsGrid       matlab.ui.container.GridLayout
         GravelMetricLabel          matlab.ui.control.Label
@@ -113,7 +104,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         GradationAxes              matlab.ui.control.UIAxes
         CasagrandeAxes             matlab.ui.control.UIAxes
 
-        % Tab 2: Batch Borehole Profiler (Tier 3)
+        % Tab 2: Batch CSV Processor
         BatchCSVTab                matlab.ui.container.Tab
         BatchTabGrid               matlab.ui.container.GridLayout
         BatchToolbarGrid           matlab.ui.container.GridLayout
@@ -130,18 +121,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         BatchSuitableCountLabel    matlab.ui.control.Label
         BatchCautionCountLabel     matlab.ui.control.Label
         BatchUnsuitableCountLabel  matlab.ui.control.Label
-        BatchBottomGrid            matlab.ui.container.GridLayout
-        BoreholeProfilePanel       matlab.ui.container.Panel
-        BoreholeProfileGrid        matlab.ui.container.GridLayout
-        ProfileHeaderGrid          matlab.ui.container.GridLayout
-        ProfileRatingLabel         matlab.ui.control.Label
-        ProfileHeadlineLabel       matlab.ui.control.Label
-        ProfileGoverningKeyLabel   matlab.ui.control.Label
-        ProfileGoverningLabel      matlab.ui.control.Label
-        ProfileRationaleKeyLabel   matlab.ui.control.Label
-        ProfileRationaleLabel      matlab.ui.control.Label
-        ProfileRecsKeyLabel        matlab.ui.control.Label
-        ProfileRecsTextArea        matlab.ui.control.TextArea
         BatchPreviewPanel          matlab.ui.container.Panel
         BatchPreviewGrid           matlab.ui.container.GridLayout
         PreviewSampleKeyLabel      matlab.ui.control.Label
@@ -151,7 +130,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         PreviewStabKeyLabel        matlab.ui.control.Label
         PreviewStabValueLabel      matlab.ui.control.Label
 
-        % Tab 3: Construction Advisory & Report Export (Tier 3)
+        % Tab 3: Construction Advisory & Report Export
         AdvisoryTab                matlab.ui.container.Tab
         AdvisoryTabGrid            matlab.ui.container.GridLayout
         AdvisoryBannerPanel        matlab.ui.container.Panel
@@ -180,36 +159,33 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         ProjectNameEditField       matlab.ui.control.EditField
         SampleIDLabel              matlab.ui.control.Label
         SampleIDEditField          matlab.ui.control.EditField
-        DepthLabel                 matlab.ui.control.Label
-        DepthEditField             matlab.ui.control.EditField
         TestedByLabel              matlab.ui.control.Label
         TestedByEditField          matlab.ui.control.EditField
         EngineerNotesLabel         matlab.ui.control.Label
         EngineerNotesTextArea      matlab.ui.control.TextArea
         ExportBarGrid              matlab.ui.container.GridLayout
         ExportStatusLabel          matlab.ui.control.Label
+        ExportLabSheetButton       matlab.ui.control.Button
         ExportReportButton         matlab.ui.control.Button
         ScopeNoteLabel             matlab.ui.control.Label
     end
 
     properties (Access = private)
         ProjectRoot               char   = ''
-        ActiveMode                char   = 'Lab'
+        ActiveMode                char   = 'Workbench'
         CurrentPresetName         char   = 'Sand with Silt (SP-SM)'
         CurrentPresetMeta         struct = struct()
         IsDirectAtterbergOverride logical = false
         DirectLL                  double = 34.0
         DirectPL                  double = 25.0
         DirectIsNP                logical = false
-        SampleDepth_m             double = NaN
-        ShowLabTrace              logical = true
+        ShowLabTrace              logical = false
 
         LastBatchFilePath         char   = ''
         BatchResultsTable         table  = table()
         BatchDisplayTable         table  = table()
         BatchRawSamples           struct = struct([])
         SelectedBatchRow          double = 0
-        LastBoreholeProfile       struct = struct()
 
         LastGrad                  struct = struct()
         LastAtt                   struct = struct()
@@ -220,7 +196,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
     end
 
     properties (Constant, Access = private)
-        CUSTOM_SAMPLE_ITEM = 'Custom / Borehole Sample'
+        CUSTOM_SAMPLE_ITEM = 'Custom / Batch Sample'
         ACCENT_BLUE        = [0.00, 0.46, 0.66]
         ACCENT_CYAN        = [0.00, 0.58, 0.78]
         SLATE_INACTIVE     = [0.22, 0.26, 0.32]
@@ -240,89 +216,53 @@ classdef SoilClassifierApp < matlab.apps.AppBase
     methods (Access = public)
 
         function switchMode(app, modeName)
-            % SWITCHMODE Switch among 'Explorer', 'Lab', and 'SitePro' tiers
+            % SWITCHMODE Switch between 'Explorer' and 'Workbench' modes
             %   while preserving the single shared active sample state.
+            %   Legacy aliases ('Lab', 'SitePro') map cleanly to 'Workbench'.
             modeStr = strtrim(char(modeName));
             switch lower(modeStr)
                 case {'explorer', '1. soil explorer', 'soil explorer'}
                     app.ActiveMode = 'Explorer';
-                case {'lab', '2. lab classifier', 'lab classifier'}
-                    app.ActiveMode = 'Lab';
-                case {'sitepro', 'site pro', '3. site pro'}
-                    app.ActiveMode = 'SitePro';
+                case {'workbench', '2. lab & site workbench', 'lab & site workbench', ...
+                      'lab', '2. lab classifier', 'lab classifier', ...
+                      'sitepro', 'site pro', '3. site pro'}
+                    app.ActiveMode = 'Workbench';
                 otherwise
                     error('Mode:Unknown', 'Unknown UI mode: %s', modeStr);
             end
 
             % Style segmented mode buttons
-            app.styleModeButton(app.ExplorerModeButton, strcmp(app.ActiveMode, 'Explorer'));
-            app.styleModeButton(app.LabModeButton,      strcmp(app.ActiveMode, 'Lab'));
-            app.styleModeButton(app.SiteProModeButton,  strcmp(app.ActiveMode, 'SitePro'));
+            isExp = strcmp(app.ActiveMode, 'Explorer');
+            app.styleModeButton(app.ExplorerModeButton,  isExp);
+            app.styleModeButton(app.WorkbenchModeButton, ~isExp);
 
-            isExp  = strcmp(app.ActiveMode, 'Explorer');
-            isLab  = strcmp(app.ActiveMode, 'Lab');
-            isSite = strcmp(app.ActiveMode, 'SitePro');
-
-            % Hide duplicate Preset dropdown and manual Run button in Soil Explorer (recalculates live)
-            app.PresetDropDownLabel.Visible = onOff(~isExp);
-            app.PresetDropDown.Visible      = onOff(~isExp);
-            app.PresetDropDown.Enable       = onOff(~isExp);
-            app.RunButton.Visible           = onOff(~isExp);
-            app.RunButton.Enable            = onOff(~isExp);
-
-            % Header Target Project dropdown only visible/enabled in Site Pro
-            if isSite
-                app.TargetProjectDropDownLabel.Visible = 'on';
-                app.TargetProjectDropDown.Visible      = 'on';
-                app.TargetProjectDropDown.Enable       = 'on';
-            else
-                app.TargetProjectDropDownLabel.Visible = 'off';
-                app.TargetProjectDropDown.Visible      = 'off';
-                app.TargetProjectDropDown.Enable       = 'off';
-            end
+            % Hide duplicate Preset, Target Project, and manual Run controls in Soil Explorer (recalculates live)
+            app.PresetDropDownLabel.Visible        = onOff(~isExp);
+            app.PresetDropDown.Visible             = onOff(~isExp);
+            app.PresetDropDown.Enable              = onOff(~isExp);
+            app.TargetProjectDropDownLabel.Visible = onOff(~isExp);
+            app.TargetProjectDropDown.Visible      = onOff(~isExp);
+            app.TargetProjectDropDown.Enable       = onOff(~isExp);
+            app.RunButton.Visible                  = onOff(~isExp);
+            app.RunButton.Enable                   = onOff(~isExp);
 
             % Top-level workspace toggle
             if isExp
-                app.TabGroup.Visible           = 'off';
+                app.TabGroup.Visible             = 'off';
                 app.ExplorerUI.RootPanel.Visible = 'on';
             else
                 app.ExplorerUI.RootPanel.Visible = 'off';
-                app.TabGroup.Visible           = 'on';
-
-                if isLab
-                    app.BatchCSVTab.Parent = [];
-                    app.AdvisoryTab.Parent = [];
-                    app.SingleSampleTab.Title = 'Lab Classifier Workbench';
-                    app.TabGroup.SelectedTab  = app.SingleSampleTab;
-                else
-                    if isempty(app.BatchCSVTab.Parent)
-                        app.BatchCSVTab.Parent = app.TabGroup;
-                    end
-                    if isempty(app.AdvisoryTab.Parent)
-                        app.AdvisoryTab.Parent = app.TabGroup;
-                    end
-                    app.SingleSampleTab.Title = '1. Single-Sample Site Analyzer';
-                    app.BatchCSVTab.Title     = '2. Batch Borehole Profiler';
-                    app.AdvisoryTab.Title     = '3. Construction Advisory & Report Export';
-                end
-
-                % Toggle Lab vs SitePro widgets on Tab 1
-                app.SuitabilityPanel.Visible  = onOff(isSite);
-                app.LabActionsPanel.Visible   = onOff(isLab);
-                app.Tab1DepthGrid.Visible     = onOff(isSite);
-                if isSite
-                    app.InputGrid.RowHeight{2} = 28;
-                else
-                    app.InputGrid.RowHeight{2} = 0;
-                end
-
+                app.TabGroup.Visible             = 'on';
                 app.applyLabTraceVisibility();
+            end
+
+            if ~isempty(fieldnames(app.LastAtt))
+                app.updateAtterbergBannerAndLamp(app.LastAtt);
             end
         end
 
         function loadBatchCSV(app, filePath)
-            % LOADBATCHCSV Process a CSV file via +io/importBatchCSV and evaluate
-            %   both per-row classifications and overall stratigraphic profile.
+            % LOADBATCHCSV Process a multi-sample CSV file via +io/importBatchCSV.
             project = app.TargetProjectDropDown.Value;
             [summaryTbl, rawSamples] = io.importBatchCSV(filePath, project);
             displayTbl = app.buildBatchDisplayTable(summaryTbl);
@@ -341,10 +281,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.updateBatchSummaryStrip(summaryTbl);
 
             if numel(rawSamples) >= 1
-                profile = core.evaluateBoreholeProfile(rawSamples, project);
-                app.LastBoreholeProfile = profile;
-                app.updateBoreholeProfilePanel(profile);
-
                 if app.SelectedBatchRow < 1 || app.SelectedBatchRow > numel(rawSamples)
                     app.SelectedBatchRow = 1;
                 end
@@ -354,17 +290,16 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 app.SelectedBatchRow            = 0;
                 app.LoadToAnalyzerButton.Enable = 'off';
                 app.clearBatchPreview();
-                app.clearBoreholeProfilePanel();
             end
 
-            app.setAppStatus('ok', sprintf('Loaded %d borehole samples from %s%s (%s).', ...
+            app.setAppStatus('ok', sprintf('Loaded %d samples from %s%s (%s).', ...
                 height(summaryTbl), fileName, fileExt, project));
         end
 
-        function loadBoreholeIntoAnalyzer(app, rowIdx)
-            % LOADBOREHOLEINTOANALYZER Populate shared sample state from a Batch CSV row.
+        function loadSampleIntoAnalyzer(app, rowIdx)
+            % LOADSAMPLEINTOANALYZER Populate shared sample state from a Batch CSV row.
             if isempty(app.BatchRawSamples) || rowIdx < 1 || rowIdx > numel(app.BatchRawSamples)
-                error('BatchBridge:NoSelection', 'Select a borehole row in the batch table first.');
+                error('BatchBridge:NoSelection', 'Select a sample row in the batch table first.');
             end
 
             s = app.BatchRawSamples(rowIdx);
@@ -380,17 +315,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             sampleStr = char(s.SampleID);
             app.markCustomSample(sprintf('Active Sample: %s', sampleStr), sampleStr);
 
-            if isfield(s, 'depth_m') && isnumeric(s.depth_m) && isfinite(s.depth_m)
-                app.setDepthValue(s.depth_m);
-            else
-                parsedD = app.parseDepthFromSampleID(sampleStr);
-                if isempty(parsedD)
-                    app.setDepthValue(NaN);
-                else
-                    app.setDepthValue(str2double(parsedD));
-                end
-            end
-
             app.runAnalysis();
             if ~strcmp(app.ActiveMode, 'Explorer')
                 app.TabGroup.SelectedTab = app.SingleSampleTab;
@@ -400,7 +324,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         function reportData = buildReportData(app, reportMode)
             % BUILDREPORTDATA Package current results, metadata & mode ('lab' or 'site').
             if nargin < 2 || isempty(reportMode)
-                if strcmp(app.ActiveMode, 'SitePro')
+                if strcmp(app.ActiveMode, 'Workbench')
                     reportMode = 'site';
                 else
                     reportMode = 'lab';
@@ -424,15 +348,9 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 notesStr = string(notesVal);
             end
 
-            depthTxt = strtrim(app.DepthEditField.Value);
-            if isempty(depthTxt)
-                depthTxt = 'Unspecified (Shallow / Fill)';
-            end
-
             reportData.meta = struct( ...
                 'projectName', app.ProjectNameEditField.Value, ...
                 'sampleID',    app.SampleIDEditField.Value, ...
-                'depth',       depthTxt, ...
                 'testedBy',    app.TestedByEditField.Value, ...
                 'notes',       char(notesStr), ...
                 'dateStr',     char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm')));
@@ -465,11 +383,10 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.ExplorerUI.PresetDropDown.Value = presetStr;
             app.ActiveSampleLabel.Text          = sprintf('Active Sample: %s', presetStr);
             app.SampleIDEditField.Value         = presetStr;
-            app.setDepthValue(NaN);
         end
 
         function markCustomSample(app, activeLabel, sampleIDText)
-            % MARKCUSTOMSAMPLE Set both preset dropdowns to 'Custom / Borehole Sample'
+            % MARKCUSTOMSAMPLE Set both preset dropdowns to 'Custom / Batch Sample'
             %   so UI never displays a stale preset name after user edits.
             app.PresetDropDown.Value            = app.CUSTOM_SAMPLE_ITEM;
             app.ExplorerUI.PresetDropDown.Value = app.CUSTOM_SAMPLE_ITEM;
@@ -482,35 +399,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 app.SampleIDEditField.Value = char(sampleIDText);
             else
                 app.SampleIDEditField.Value = 'Custom Sample';
-            end
-        end
-
-        function setDepthValue(app, depthVal)
-            % SETDEPTHVALUE Sync numeric SampleDepth_m and both Depth edit fields.
-            if isempty(depthVal) || ~isnumeric(depthVal) || isnan(depthVal)
-                app.SampleDepth_m = NaN;
-                txt = '';
-            else
-                app.SampleDepth_m = double(depthVal);
-                txt = sprintf('%g', app.SampleDepth_m);
-            end
-            app.Tab1DepthEditField.Value = txt;
-            app.DepthEditField.Value     = txt;
-        end
-
-        function handleDepthEdit(app, rawTxt)
-            txt = strtrim(char(rawTxt));
-            if isempty(txt)
-                app.setDepthValue(NaN);
-            else
-                val = str2double(txt);
-                if isnan(val) || ~isfinite(val) || val < 0
-                    error('Depth:InvalidValue', 'Sample depth (m) must be a non-negative number or blank.');
-                end
-                app.setDepthValue(val);
-            end
-            if app.hasPositiveSieveMass()
-                app.runAnalysis();
             end
         end
 
@@ -561,7 +449,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
             uscs = core.classifyUSCS(grad, att);
             aash = core.classifyAASHTO(grad, att);
-            adv  = core.evaluateSuitability(uscs, aash, grad, att, project, app.SampleDepth_m);
+            adv  = core.evaluateSuitability(uscs, aash, grad, att, project);
 
             app.LastGrad   = grad;
             app.LastAtt    = att;
@@ -646,7 +534,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.SuitabilityLabel.Text            = char(adv.rating);
             app.SuitabilityLabel.BackgroundColor = adv.badgeColor;
             app.SuitabilityLabel.FontColor       = badgeFg;
-            app.SuitabilityDepthZoneLabel.Text   = char(adv.depthZone);
 
             app.GravelMetricLabel.Text = sprintf('%% Gravel: %.1f%%', grad.gravelPct);
             app.SandMetricLabel.Text   = sprintf('%% Sand: %.1f%%', grad.sandPct);
@@ -682,9 +569,9 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         end
 
         function applyLabTraceVisibility(app)
-            isLabAndShown = strcmp(app.ActiveMode, 'Lab') && app.ShowLabTrace;
-            app.LabTracePanel.Visible = onOff(isLabAndShown);
-            if isLabAndShown
+            isTraceShown = strcmp(app.ActiveMode, 'Workbench') && app.ShowLabTrace;
+            app.LabTracePanel.Visible = onOff(isTraceShown);
+            if isTraceShown
                 app.RightGrid.RowHeight{2} = 98;
                 app.ToggleLabTraceButton.Text = 'Hide Decision Trace';
             else
@@ -696,9 +583,9 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         function updateExplorerView(app, grad, att, uscs, aash)
             ex = app.ExplorerUI;
             if strcmp(ex.PresetDropDown.Value, app.CUSTOM_SAMPLE_ITEM) || isempty(fieldnames(app.CurrentPresetMeta))
-                ex.SourceValueLabel.Text    = 'Custom modified soil / imported borehole sample';
-                ex.FieldFeelValueLabel.Text = 'Grain-size curve or plasticity parameters were customized directly in the Explorer or Lab tables.';
-                ex.CommonUseValueLabel.Text = 'Switch to "Lab Classifier" for full tables or "Site Pro" for depth-aware project engineering advice.';
+                ex.SourceValueLabel.Text    = 'Custom modified soil / imported batch sample';
+                ex.FieldFeelValueLabel.Text = 'Grain-size curve or plasticity parameters were customized directly in the Explorer or Workbench tables.';
+                ex.CommonUseValueLabel.Text = 'Switch to "2. Lab & Site Workbench" for full lab tables, Batch CSV, and construction suitability advice.';
             else
                 m = app.CurrentPresetMeta;
                 ex.SourceValueLabel.Text    = char(m.typicalSource);
@@ -753,14 +640,15 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             if isempty(sampleID)
                 sampleID = 'Unspecified Sample';
             end
-            app.AdvisoryContextLabel.Text = sprintf('Sample: %s   |   USCS: %s (%s)   |   AASHTO: %s   |   %s', ...
-                sampleID, char(uscs.symbol), char(uscs.name), aash.fullCode, char(adv.depthZone));
+            app.AdvisoryContextLabel.Text = sprintf('Sample: %s   |   USCS: %s (%s)   |   AASHTO: %s', ...
+                sampleID, char(uscs.symbol), char(uscs.name), aash.fullCode);
+            app.AdvisoryContextLabel.FontColor = app.DefaultLabelColor;
 
             app.AdvVerdictValueLabel.Text       = char(adv.rating);
             app.AdvReasonValueLabel.Text        = char(adv.reason);
             app.AdvDrainageValueLabel.Text      = char(adv.drainage);
             app.AdvSwellValueLabel.Text         = char(adv.swellHazard);
-            app.AdvRollerValueLabel.Text        = char(adv.groundImprovement);
+            app.AdvRollerValueLabel.Text        = char(adv.compactionAdvice);
             app.AdvStabilizationValueLabel.Text = char(adv.stabilization);
             app.AdvStrengthValueLabel.Text      = char(adv.strengthEst);
             app.ScopeNoteLabel.Text             = char(adv.scopeNote);
@@ -776,27 +664,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.BatchSuitableCountLabel.Text   = sprintf('%d Suitable',   nSuit);
             app.BatchCautionCountLabel.Text    = sprintf('%d Caution',    nCaut);
             app.BatchUnsuitableCountLabel.Text = sprintf('%d Unsuitable', nUnsuit);
-        end
-
-        function updateBoreholeProfilePanel(app, profile)
-            fg = app.getBadgeFontColor(profile.rating);
-            app.ProfileRatingLabel.Text            = char(profile.rating);
-            app.ProfileRatingLabel.BackgroundColor = profile.badgeColor;
-            app.ProfileRatingLabel.FontColor       = fg;
-            app.ProfileHeadlineLabel.Text          = char(profile.headline);
-            app.ProfileGoverningLabel.Text         = char(profile.governingStratum);
-            app.ProfileRationaleLabel.Text         = char(profile.rationale);
-            app.ProfileRecsTextArea.Value          = cellstr(profile.recommendations);
-        end
-
-        function clearBoreholeProfilePanel(app)
-            app.ProfileRatingLabel.Text            = '--';
-            app.ProfileRatingLabel.BackgroundColor = app.SLATE_INACTIVE;
-            app.ProfileRatingLabel.FontColor       = app.TEXT_WHITE;
-            app.ProfileHeadlineLabel.Text          = 'Import a borehole CSV to evaluate full profile.';
-            app.ProfileGoverningLabel.Text         = '--';
-            app.ProfileRationaleLabel.Text         = '--';
-            app.ProfileRecsTextArea.Value          = {''};
         end
 
         function updateBatchPreview(app, rowIdx)
@@ -901,7 +768,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             tooltipText = sprintf([ ...
                 '%s\n\n' ...
                 'Green (Valid): All lab inputs and flow-curve checks passed.\n' ...
-                'Amber (Warning / Override): Direct Soil Explorer override active or LL flow-curve slope/%s warning.\n' ...
+                'Amber (Warning / Override): Direct Soil Explorer override or LL flow-curve slope/%s warning.\n' ...
                 'Red (Input Error): Validation or file I/O error; inspect status message.'], ...
                 msgStr, r2Sym);
 
@@ -950,15 +817,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 fg = [0.12, 0.14, 0.18];
             else
                 fg = [1.00, 1.00, 1.00];
-            end
-        end
-
-        function depthStr = parseDepthFromSampleID(sampleID)
-            tok = regexp(char(sampleID), '(?:^|[_\-\s])(\d+(?:\.\d+)?)\s*m(?=$|[^A-Za-z0-9])', 'tokens', 'once');
-            if isempty(tok)
-                depthStr = '';
-            else
-                depthStr = tok{1};
             end
         end
 
@@ -1066,7 +924,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             try
                 app.ProjectRoot = fileparts(mfilename('fullpath'));
                 app.loadPresetData('Sand with Silt (SP-SM)');
-                app.switchMode('Lab');
+                app.switchMode('Workbench');
                 app.runAnalysis();
             catch ME
                 app.handleError(ME);
@@ -1081,17 +939,9 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             end
         end
 
-        function LabModeButtonPushed(app, ~)
+        function WorkbenchModeButtonPushed(app, ~)
             try
-                app.switchMode('Lab');
-            catch ME
-                app.handleError(ME);
-            end
-        end
-
-        function SiteProModeButtonPushed(app, ~)
-            try
-                app.switchMode('SitePro');
+                app.switchMode('Workbench');
             catch ME
                 app.handleError(ME);
             end
@@ -1158,22 +1008,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             try
                 app.IsDirectAtterbergOverride = false;
                 app.markCustomSample();
-            catch ME
-                app.handleError(ME);
-            end
-        end
-
-        function Tab1DepthEditFieldValueChanged(app, ~)
-            try
-                app.handleDepthEdit(app.Tab1DepthEditField.Value);
-            catch ME
-                app.handleError(ME);
-            end
-        end
-
-        function DepthEditFieldValueChanged(app, ~)
-            try
-                app.handleDepthEdit(app.DepthEditField.Value);
             catch ME
                 app.handleError(ME);
             end
@@ -1316,7 +1150,6 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 app.PLTable.Data = cell(2, 1);
 
                 app.markCustomSample('Active Sample: Custom Manual Entry', 'Custom Sample');
-                app.setDepthValue(NaN);
                 app.UseTrialsButton.Visible    = 'off';
                 app.AtterbergWarningLabel.Text = '';
                 app.setAppStatus('ok', 'Inputs cleared. Enter sieve weights and Atterberg trials, then click Run Classification.');
@@ -1367,7 +1200,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
         function ImportCSVButtonPushed(app, ~)
             try
-                defaultCsv = fullfile(app.ProjectRoot, 'data', 'sample_borehole_batch.csv');
+                defaultCsv = fullfile(app.ProjectRoot, 'data', 'sample_soil_batch.csv');
                 if ~isfile(defaultCsv)
                     defaultCsv = fullfile(app.ProjectRoot, '*.csv');
                 end
@@ -1406,10 +1239,10 @@ classdef SoilClassifierApp < matlab.apps.AppBase
                 if fid < 0
                     error('TemplateExport:FileOpenFailed', 'Unable to open template output file for writing.');
                 end
-                fileGuard = onCleanup(@() fclose(fid)); %#ok<NASGU>
+                fileGuard = onCleanup(@() fclose(fid));
 
                 fprintf(fid, 'SampleID,S_75,S_63,S_50,S_37_5,S_25,S_19,S_12_5,S_9_5,S_4_75,S_2_36,S_2_0,S_1_18,S_0_6,S_0_425,S_0_355,S_0_25,S_0_15,S_0_075,Pan_g,LL_N1,LL_W1,LL_N2,LL_W2,LL_N3,LL_W3,PL_W1,PL_W2\n');
-                fprintf(fid, 'BH-01_1.5m,0,0,0,5,15,30,40,80,100,0,120,220,0,20,10,0,0,81,79,13,36.80,19,34.90,26,33.60,25.21,24.87\n');
+                fprintf(fid, 'Sample-01,0,0,0,5,15,30,40,80,100,0,120,220,0,20,10,0,0,81,79,13,36.80,19,34.90,26,33.60,25.21,24.87\n');
 
                 app.BatchStatusLabel.Text = sprintf('CSV template saved to: %s', outPath);
                 app.setAppStatus('ok', sprintf('Batch CSV template saved to %s.', outPath));
@@ -1423,8 +1256,8 @@ classdef SoilClassifierApp < matlab.apps.AppBase
         function CSVHelpButtonPushed(app, ~)
             try
                 msg = sprintf([ ...
-                    'Required CSV Column Order (28 columns + optional Depth_m):\n' ...
-                    '1. SampleID  (e.g., BH-01_1.5m; depth parsed automatically)\n' ...
+                    'Required CSV Column Order (28 columns):\n' ...
+                    '1. SampleID  (e.g., Sample-01, S-02, RoadCut-A)\n' ...
                     '2-19. Sieve weights retained in grams (g):\n' ...
                     '   S_75, S_63, S_50, S_37_5, S_25, S_19, S_12_5, S_9_5,\n' ...
                     '   S_4_75, S_2_36, S_2_0, S_1_18, S_0_6, S_0_425, S_0_355,\n' ...
@@ -1475,7 +1308,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
         function LoadToAnalyzerButtonPushed(app, ~)
             try
-                app.loadBoreholeIntoAnalyzer(app.SelectedBatchRow);
+                app.loadSampleIntoAnalyzer(app.SelectedBatchRow);
             catch ME
                 app.handleError(ME);
             end
@@ -1614,14 +1447,14 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.TitleLabel.Layout.Column = 1;
 
             app.SubtitleLabel = uilabel(app.HeaderGrid);
-            app.SubtitleLabel.Text          = 'ASTM D2487 (USCS)  |  AASHTO M 145  |  3-Tier Progressive Workbench';
+            app.SubtitleLabel.Text          = 'ASTM D2487 (USCS)  |  AASHTO M 145  |  2-Mode Engineering Workbench';
             app.SubtitleLabel.FontSize      = 11;
             app.SubtitleLabel.Layout.Row    = 2;
             app.SubtitleLabel.Layout.Column = 1;
 
-            % Segmented 3-Tier Mode Switcher
-            app.ModeSwitcherGrid = uigridlayout(app.HeaderGrid, [1, 3]);
-            app.ModeSwitcherGrid.ColumnWidth   = {'1x', '1x', '1x'};
+            % Segmented 2-Mode Switcher
+            app.ModeSwitcherGrid = uigridlayout(app.HeaderGrid, [1, 2]);
+            app.ModeSwitcherGrid.ColumnWidth   = {'1x', '1x'};
             app.ModeSwitcherGrid.RowHeight     = {'1x'};
             app.ModeSwitcherGrid.Padding       = [0, 0, 0, 0];
             app.ModeSwitcherGrid.ColumnSpacing = 6;
@@ -1635,21 +1468,14 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.ExplorerModeButton.Layout.Row      = 1;
             app.ExplorerModeButton.Layout.Column   = 1;
 
-            app.LabModeButton = uibutton(app.ModeSwitcherGrid, 'push');
-            app.LabModeButton.Text            = '2. Lab Classifier';
-            app.LabModeButton.FontSize        = 11;
-            app.LabModeButton.ButtonPushedFcn = createCallbackFcn(app, @LabModeButtonPushed, true);
-            app.LabModeButton.Layout.Row      = 1;
-            app.LabModeButton.Layout.Column   = 2;
+            app.WorkbenchModeButton = uibutton(app.ModeSwitcherGrid, 'push');
+            app.WorkbenchModeButton.Text            = '2. Lab & Site Workbench';
+            app.WorkbenchModeButton.FontSize        = 11;
+            app.WorkbenchModeButton.ButtonPushedFcn = createCallbackFcn(app, @WorkbenchModeButtonPushed, true);
+            app.WorkbenchModeButton.Layout.Row      = 1;
+            app.WorkbenchModeButton.Layout.Column   = 2;
 
-            app.SiteProModeButton = uibutton(app.ModeSwitcherGrid, 'push');
-            app.SiteProModeButton.Text            = '3. Site Pro';
-            app.SiteProModeButton.FontSize        = 11;
-            app.SiteProModeButton.ButtonPushedFcn = createCallbackFcn(app, @SiteProModeButtonPushed, true);
-            app.SiteProModeButton.Layout.Row      = 1;
-            app.SiteProModeButton.Layout.Column   = 3;
-
-            % Preset Dropdown (7 presets + Custom / Borehole Sample)
+            % Preset Dropdown (12 presets + Custom / Batch Sample)
             app.PresetControlGrid = uigridlayout(app.HeaderGrid, [2, 1]);
             app.PresetControlGrid.RowHeight   = {14, '1x'};
             app.PresetControlGrid.Padding     = [0, 0, 0, 0];
@@ -1669,7 +1495,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.PresetDropDown.ValueChangedFcn = createCallbackFcn(app, @PresetDropDownValueChanged, true);
             app.PresetDropDown.Layout.Row      = 2;
 
-            % Target Construction Project Dropdown (Site Pro only)
+            % Target Construction Project Dropdown (Workbench mode)
             app.ProjectControlGrid = uigridlayout(app.HeaderGrid, [2, 1]);
             app.ProjectControlGrid.RowHeight   = {14, '1x'};
             app.ProjectControlGrid.Padding     = [0, 0, 0, 0];
@@ -1745,7 +1571,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
         function createSingleSampleTab(app)
             app.SingleSampleTab = uitab(app.TabGroup);
-            app.SingleSampleTab.Title = '1. Single-Sample Site Analyzer';
+            app.SingleSampleTab.Title = '1. Single-Sample Analyzer';
 
             app.SingleTabGrid = uigridlayout(app.SingleSampleTab, [1, 2]);
             app.SingleTabGrid.ColumnWidth   = {415, '1x'};
@@ -1760,8 +1586,8 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.InputPanel.Layout.Row    = 1;
             app.InputPanel.Layout.Column = 1;
 
-            app.InputGrid = uigridlayout(app.InputPanel, [10, 1]);
-            app.InputGrid.RowHeight   = {26, 28, 18, '2.2x', 28, 22, 24, '1.0x', 24, '0.85x'};
+            app.InputGrid = uigridlayout(app.InputPanel, [9, 1]);
+            app.InputGrid.RowHeight   = {26, 18, '2.2x', 28, 22, 24, '1.0x', 24, '0.85x'};
             app.InputGrid.ColumnWidth = {'1x'};
             app.InputGrid.Padding     = [8, 8, 8, 8];
             app.InputGrid.RowSpacing  = 4;
@@ -1787,31 +1613,10 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.ClearInputsButton.Layout.Row      = 1;
             app.ClearInputsButton.Layout.Column   = 2;
 
-            % Sample Depth (Site Pro only, synced with Tab 3 DepthEditField)
-            app.Tab1DepthGrid = uigridlayout(app.InputGrid, [1, 2]);
-            app.Tab1DepthGrid.ColumnWidth   = {130, '1x'};
-            app.Tab1DepthGrid.RowHeight     = {'1x'};
-            app.Tab1DepthGrid.Padding       = [0, 0, 0, 0];
-            app.Tab1DepthGrid.ColumnSpacing = 6;
-            app.Tab1DepthGrid.Layout.Row    = 2;
-
-            app.Tab1DepthLabel = uilabel(app.Tab1DepthGrid);
-            app.Tab1DepthLabel.Text       = 'Sample Depth (m):';
-            app.Tab1DepthLabel.FontWeight = 'bold';
-            app.Tab1DepthLabel.Layout.Row = 1;
-            app.Tab1DepthLabel.Layout.Column = 1;
-
-            app.Tab1DepthEditField = uieditfield(app.Tab1DepthGrid, 'text');
-            app.Tab1DepthEditField.Value           = '';
-            app.Tab1DepthEditField.Placeholder     = 'Blank = Shallow / Fill';
-            app.Tab1DepthEditField.ValueChangedFcn = createCallbackFcn(app, @Tab1DepthEditFieldValueChanged, true);
-            app.Tab1DepthEditField.Layout.Row      = 1;
-            app.Tab1DepthEditField.Layout.Column   = 2;
-
             app.SieveTableLabel = uilabel(app.InputGrid);
             app.SieveTableLabel.Text       = 'Sieve Analysis (g retained)';
             app.SieveTableLabel.FontWeight = 'bold';
-            app.SieveTableLabel.Layout.Row = 3;
+            app.SieveTableLabel.Layout.Row = 2;
 
             app.SieveTable = uitable(app.InputGrid);
             app.SieveTable.ColumnName       = {'Sieve', 'Opening (mm)', 'Retained (g)'};
@@ -1820,13 +1625,13 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.SieveTable.RowName          = {};
             app.SieveTable.ColumnWidth      = {'1x', '1x', '1x'};
             app.SieveTable.CellEditCallback = createCallbackFcn(app, @SieveTableCellEdit, true);
-            app.SieveTable.Layout.Row       = 4;
+            app.SieveTable.Layout.Row       = 3;
 
             app.PanGrid = uigridlayout(app.InputGrid, [1, 2]);
             app.PanGrid.ColumnWidth = {90, '1x'};
             app.PanGrid.RowHeight   = {'1x'};
             app.PanGrid.Padding     = [0, 0, 0, 0];
-            app.PanGrid.Layout.Row  = 5;
+            app.PanGrid.Layout.Row  = 4;
 
             app.PanEditFieldLabel = uilabel(app.PanGrid);
             app.PanEditFieldLabel.Text       = 'Pan (g):';
@@ -1844,14 +1649,14 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.NonPlasticCheckBox.Text            = 'Non-Plastic (NP) Soil';
             app.NonPlasticCheckBox.FontWeight      = 'bold';
             app.NonPlasticCheckBox.ValueChangedFcn = createCallbackFcn(app, @NonPlasticCheckBoxValueChanged, true);
-            app.NonPlasticCheckBox.Layout.Row      = 6;
+            app.NonPlasticCheckBox.Layout.Row      = 5;
 
             app.LLHeaderGrid = uigridlayout(app.InputGrid, [1, 3]);
             app.LLHeaderGrid.ColumnWidth   = {'1x', 62, 62};
             app.LLHeaderGrid.RowHeight     = {'1x'};
             app.LLHeaderGrid.Padding       = [0, 0, 0, 0];
             app.LLHeaderGrid.ColumnSpacing = 6;
-            app.LLHeaderGrid.Layout.Row    = 7;
+            app.LLHeaderGrid.Layout.Row    = 6;
 
             app.LLTableLabel = uilabel(app.LLHeaderGrid);
             app.LLTableLabel.Text       = 'Liquid Limit Trials';
@@ -1878,14 +1683,14 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.LLTable.RowName          = {};
             app.LLTable.ColumnWidth      = {'1x', '1x'};
             app.LLTable.CellEditCallback = createCallbackFcn(app, @AtterbergTableCellEdit, true);
-            app.LLTable.Layout.Row       = 8;
+            app.LLTable.Layout.Row       = 7;
 
             app.PLHeaderGrid = uigridlayout(app.InputGrid, [1, 3]);
             app.PLHeaderGrid.ColumnWidth   = {'1x', 62, 62};
             app.PLHeaderGrid.RowHeight     = {'1x'};
             app.PLHeaderGrid.Padding       = [0, 0, 0, 0];
             app.PLHeaderGrid.ColumnSpacing = 6;
-            app.PLHeaderGrid.Layout.Row    = 9;
+            app.PLHeaderGrid.Layout.Row    = 8;
 
             app.PLTableLabel = uilabel(app.PLHeaderGrid);
             app.PLTableLabel.Text       = 'Plastic Limit Trials';
@@ -1912,7 +1717,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.PLTable.RowName          = {};
             app.PLTable.ColumnWidth      = {'1x'};
             app.PLTable.CellEditCallback = createCallbackFcn(app, @AtterbergTableCellEdit, true);
-            app.PLTable.Layout.Row       = 10;
+            app.PLTable.Layout.Row       = 9;
 
             % --- Right Side: KPI Cards + Compact Lab Trace + Plots ---
             app.RightGrid = uigridlayout(app.SingleTabGrid, [3, 1]);
@@ -1987,7 +1792,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.AASHTODescLabel.VerticalAlignment = 'top';
             app.AASHTODescLabel.Layout.Row        = 2;
 
-            % Col 3 Row 1: Suitability Verdict Card (SitePro) stacked with Lab Actions Card (Lab)
+            % Col 3 Row 1: Suitability Verdict Card + Collapsible Decision Trace Toggle
             app.SuitabilityPanel = uipanel(app.KPIGrid);
             app.SuitabilityPanel.Title         = 'Suitability Verdict';
             app.SuitabilityPanel.FontWeight    = 'bold';
@@ -1995,9 +1800,9 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.SuitabilityPanel.Layout.Column = 3;
 
             app.SuitabilityGrid = uigridlayout(app.SuitabilityPanel, [3, 1]);
-            app.SuitabilityGrid.RowHeight  = {16, '1x', 18};
+            app.SuitabilityGrid.RowHeight  = {16, '1x', 22};
             app.SuitabilityGrid.Padding    = [8, 4, 8, 4];
-            app.SuitabilityGrid.RowSpacing = 2;
+            app.SuitabilityGrid.RowSpacing = 3;
 
             app.SuitabilityProjectLabel = uilabel(app.SuitabilityGrid);
             app.SuitabilityProjectLabel.Text                = 'HIGHWAY SUBGRADE';
@@ -2008,7 +1813,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
             app.SuitabilityLabel = uilabel(app.SuitabilityGrid);
             app.SuitabilityLabel.Text                = '--';
-            app.SuitabilityLabel.FontSize            = 13;
+            app.SuitabilityLabel.FontSize            = 12.5;
             app.SuitabilityLabel.FontWeight          = 'bold';
             app.SuitabilityLabel.BackgroundColor     = app.STATUS_GREEN;
             app.SuitabilityLabel.FontColor           = app.TEXT_WHITE;
@@ -2017,36 +1822,12 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.SuitabilityLabel.WordWrap            = 'on';
             app.SuitabilityLabel.Layout.Row          = 2;
 
-            app.SuitabilityDepthZoneLabel = uilabel(app.SuitabilityGrid);
-            app.SuitabilityDepthZoneLabel.Text                = 'Unspecified (Shallow / Fill)';
-            app.SuitabilityDepthZoneLabel.FontSize            = 9.5;
-            app.SuitabilityDepthZoneLabel.HorizontalAlignment = 'center';
-            app.SuitabilityDepthZoneLabel.Layout.Row          = 3;
-
-            app.LabActionsPanel = uipanel(app.KPIGrid);
-            app.LabActionsPanel.Title         = 'Lab Workbench Actions';
-            app.LabActionsPanel.FontWeight    = 'bold';
-            app.LabActionsPanel.Layout.Row    = 1;
-            app.LabActionsPanel.Layout.Column = 3;
-
-            app.LabActionsGrid = uigridlayout(app.LabActionsPanel, [2, 1]);
-            app.LabActionsGrid.RowHeight  = {'1x', '1x'};
-            app.LabActionsGrid.Padding    = [10, 8, 10, 8];
-            app.LabActionsGrid.RowSpacing = 6;
-
-            app.ToggleLabTraceButton = uibutton(app.LabActionsGrid, 'push');
-            app.ToggleLabTraceButton.Text            = 'Hide Decision Trace';
+            app.ToggleLabTraceButton = uibutton(app.SuitabilityGrid, 'push');
+            app.ToggleLabTraceButton.Text            = 'Show Decision Trace';
+            app.ToggleLabTraceButton.FontSize        = 10;
             app.ToggleLabTraceButton.FontWeight      = 'bold';
             app.ToggleLabTraceButton.ButtonPushedFcn = createCallbackFcn(app, @ToggleLabTraceButtonPushed, true);
-            app.ToggleLabTraceButton.Layout.Row      = 1;
-
-            app.ExportLabSheetButton = uibutton(app.LabActionsGrid, 'push');
-            app.ExportLabSheetButton.Text            = 'Export Lab Sheet (PDF/PNG)';
-            app.ExportLabSheetButton.FontWeight      = 'bold';
-            app.ExportLabSheetButton.BackgroundColor = app.ACCENT_BLUE;
-            app.ExportLabSheetButton.FontColor       = app.TEXT_WHITE;
-            app.ExportLabSheetButton.ButtonPushedFcn = createCallbackFcn(app, @ExportLabSheetButtonPushed, true);
-            app.ExportLabSheetButton.Layout.Row      = 2;
+            app.ToggleLabTraceButton.Layout.Row      = 3;
 
             % Gradation Metrics Card
             app.GradationMetricsPanel = uipanel(app.KPIGrid);
@@ -2148,10 +1929,10 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
         function createBatchCSVTab(app)
             app.BatchCSVTab = uitab(app.TabGroup);
-            app.BatchCSVTab.Title = '2. Batch Borehole Profiler';
+            app.BatchCSVTab.Title = '2. Batch CSV Processor';
 
             app.BatchTabGrid = uigridlayout(app.BatchCSVTab, [4, 1]);
-            app.BatchTabGrid.RowHeight   = {38, '1.2x', 42, 195};
+            app.BatchTabGrid.RowHeight   = {38, '1.4x', 42, 135};
             app.BatchTabGrid.ColumnWidth = {'1x'};
             app.BatchTabGrid.Padding     = [12, 12, 12, 12];
             app.BatchTabGrid.RowSpacing  = 8;
@@ -2183,7 +1964,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.CSVHelpButton.Layout.Column   = 3;
 
             app.BatchFileLabel = uilabel(app.BatchToolbarGrid);
-            app.BatchFileLabel.Text          = 'No CSV loaded (default: data/sample_borehole_batch.csv).';
+            app.BatchFileLabel.Text          = 'No CSV loaded (default: data/sample_soil_batch.csv).';
             app.BatchFileLabel.Layout.Column = 4;
 
             app.LoadToAnalyzerButton = uibutton(app.BatchToolbarGrid, 'push');
@@ -2204,8 +1985,8 @@ classdef SoilClassifierApp < matlab.apps.AppBase
 
             % Results Table
             app.BatchTable = uitable(app.BatchTabGrid);
-            app.BatchTable.ColumnName            = {'Sample ID', 'USCS', 'Soil Name', 'AASHTO', 'LL (%)', 'PI (%)', 'Suitability', 'Compaction / Improvement'};
-            app.BatchTable.ColumnWidth           = {102, 58, 135, 84, 56, 56, 118, '1x'};
+            app.BatchTable.ColumnName            = {'Sample ID', 'USCS', 'Soil Name', 'AASHTO', 'LL (%)', 'PI (%)', 'Suitability', 'Compaction Equipment'};
+            app.BatchTable.ColumnWidth           = {102, 58, 145, 84, 56, 56, 126, '1x'};
             app.BatchTable.ColumnSortable        = true;
             app.BatchTable.ColumnEditable        = false;
             app.BatchTable.RowName               = 'numbered';
@@ -2223,7 +2004,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.BatchSummaryGrid.ColumnSpacing = 10;
 
             app.BatchStatusLabel = uilabel(app.BatchSummaryGrid);
-            app.BatchStatusLabel.Text          = 'Ready to import borehole batch CSV data.';
+            app.BatchStatusLabel.Text          = 'Ready to import multi-sample CSV data.';
             app.BatchStatusLabel.FontWeight    = 'bold';
             app.BatchStatusLabel.Layout.Column = 1;
 
@@ -2231,75 +2012,21 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.BatchCautionCountLabel    = app.makeCountPill(app.BatchSummaryGrid, 3, '0 Caution',    app.STATUS_AMBER, app.TEXT_CHARCOAL);
             app.BatchUnsuitableCountLabel = app.makeCountPill(app.BatchSummaryGrid, 4, '0 Unsuitable', app.STATUS_RED,   app.TEXT_WHITE);
 
-            % Bottom 2-Column Panel: Overall Borehole Profile + Selected Borehole Preview
-            app.BatchBottomGrid = uigridlayout(app.BatchTabGrid, [1, 2]);
-            app.BatchBottomGrid.ColumnWidth   = {'1.35x', '1x'};
-            app.BatchBottomGrid.RowHeight     = {'1x'};
-            app.BatchBottomGrid.Padding       = [0, 0, 0, 0];
-            app.BatchBottomGrid.ColumnSpacing = 10;
-            app.BatchBottomGrid.Layout.Row    = 4;
-
-            app.BoreholeProfilePanel = uipanel(app.BatchBottomGrid);
-            app.BoreholeProfilePanel.Title      = 'Overall Borehole Profile Verdict';
-            app.BoreholeProfilePanel.FontWeight = 'bold';
-            app.BoreholeProfilePanel.Layout.Column = 1;
-
-            app.BoreholeProfileGrid = uigridlayout(app.BoreholeProfilePanel, [4, 2]);
-            app.BoreholeProfileGrid.ColumnWidth   = {145, '1x'};
-            app.BoreholeProfileGrid.RowHeight     = {26, 20, 40, '1x'};
-            app.BoreholeProfileGrid.Padding       = [10, 6, 10, 6];
-            app.BoreholeProfileGrid.RowSpacing    = 4;
-            app.BoreholeProfileGrid.ColumnSpacing = 8;
-
-            app.ProfileHeaderGrid = uigridlayout(app.BoreholeProfileGrid, [1, 2]);
-            app.ProfileHeaderGrid.ColumnWidth   = {165, '1x'};
-            app.ProfileHeaderGrid.Padding       = [0, 0, 0, 0];
-            app.ProfileHeaderGrid.ColumnSpacing = 10;
-            app.ProfileHeaderGrid.Layout.Row    = 1;
-            app.ProfileHeaderGrid.Layout.Column = [1, 2];
-
-            app.ProfileRatingLabel = uilabel(app.ProfileHeaderGrid);
-            app.ProfileRatingLabel.Text                = '--';
-            app.ProfileRatingLabel.FontWeight          = 'bold';
-            app.ProfileRatingLabel.FontSize            = 11;
-            app.ProfileRatingLabel.BackgroundColor     = app.SLATE_INACTIVE;
-            app.ProfileRatingLabel.FontColor           = app.TEXT_WHITE;
-            app.ProfileRatingLabel.HorizontalAlignment = 'center';
-            app.ProfileRatingLabel.VerticalAlignment   = 'center';
-            app.ProfileRatingLabel.Layout.Column       = 1;
-
-            app.ProfileHeadlineLabel = uilabel(app.ProfileHeaderGrid);
-            app.ProfileHeadlineLabel.Text          = 'Import a borehole CSV to evaluate full profile.';
-            app.ProfileHeadlineLabel.FontWeight    = 'bold';
-            app.ProfileHeadlineLabel.FontSize      = 11.5;
-            app.ProfileHeadlineLabel.Layout.Column = 2;
-
-            [app.ProfileGoverningKeyLabel, app.ProfileGoverningLabel] = app.makeAdvisoryRow(app.BoreholeProfileGrid, 2, 'Governing Stratum:');
-            [app.ProfileRationaleKeyLabel, app.ProfileRationaleLabel] = app.makeAdvisoryRow(app.BoreholeProfileGrid, 3, 'Site Rationale:');
-            app.ProfileGoverningKeyLabel.FontSize = 11; app.ProfileGoverningLabel.FontSize = 11;
-            app.ProfileRationaleKeyLabel.FontSize = 11; app.ProfileRationaleLabel.FontSize = 10.5;
-
-            app.ProfileRecsKeyLabel = uilabel(app.BoreholeProfileGrid, 'Text', 'Site Recommendations:', ...
-                'FontWeight', 'bold', 'FontSize', 11, 'VerticalAlignment', 'top');
-            app.ProfileRecsKeyLabel.Layout.Row = 4; app.ProfileRecsKeyLabel.Layout.Column = 1;
-
-            app.ProfileRecsTextArea = uitextarea(app.BoreholeProfileGrid, 'Editable', 'off', 'FontSize', 10.5);
-            app.ProfileRecsTextArea.Layout.Row = 4; app.ProfileRecsTextArea.Layout.Column = 2;
-
-            app.BatchPreviewPanel = uipanel(app.BatchBottomGrid);
-            app.BatchPreviewPanel.Title         = 'Selected Borehole Preview';
-            app.BatchPreviewPanel.FontWeight    = 'bold';
-            app.BatchPreviewPanel.Layout.Column = 2;
+            % Bottom Panel: Selected Sample Preview (full width)
+            app.BatchPreviewPanel = uipanel(app.BatchTabGrid);
+            app.BatchPreviewPanel.Title      = 'Selected Sample Preview';
+            app.BatchPreviewPanel.FontWeight = 'bold';
+            app.BatchPreviewPanel.Layout.Row = 4;
 
             app.BatchPreviewGrid = uigridlayout(app.BatchPreviewPanel, [3, 2]);
-            app.BatchPreviewGrid.ColumnWidth   = {155, '1x'};
-            app.BatchPreviewGrid.RowHeight     = {22, '1x', '1x'};
-            app.BatchPreviewGrid.Padding       = [10, 6, 10, 6];
+            app.BatchPreviewGrid.ColumnWidth   = {165, '1x'};
+            app.BatchPreviewGrid.RowHeight     = {22, '1.2x', '1x'};
+            app.BatchPreviewGrid.Padding       = [12, 8, 12, 8];
             app.BatchPreviewGrid.RowSpacing    = 4;
-            app.BatchPreviewGrid.ColumnSpacing = 8;
+            app.BatchPreviewGrid.ColumnSpacing = 10;
 
-            [app.PreviewSampleKeyLabel, app.PreviewSampleValueLabel] = app.makeAdvisoryRow(app.BatchPreviewGrid, 1, 'Selected Borehole:');
-            [app.PreviewReasonKeyLabel, app.PreviewReasonValueLabel] = app.makeAdvisoryRow(app.BatchPreviewGrid, 2, 'Layer Rationale:');
+            [app.PreviewSampleKeyLabel, app.PreviewSampleValueLabel] = app.makeAdvisoryRow(app.BatchPreviewGrid, 1, 'Selected Sample:');
+            [app.PreviewReasonKeyLabel, app.PreviewReasonValueLabel] = app.makeAdvisoryRow(app.BatchPreviewGrid, 2, 'Engineering Rationale:');
             [app.PreviewStabKeyLabel,   app.PreviewStabValueLabel]   = app.makeAdvisoryRow(app.BatchPreviewGrid, 3, 'Stabilization:');
             app.PreviewSampleKeyLabel.FontSize = 11; app.PreviewSampleValueLabel.FontSize = 11;
             app.PreviewReasonKeyLabel.FontSize = 11; app.PreviewReasonValueLabel.FontSize = 10.5;
@@ -2311,7 +2038,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.AdvisoryTab.Title = '3. Construction Advisory & Report Export';
 
             app.AdvisoryTabGrid = uigridlayout(app.AdvisoryTab, [5, 1]);
-            app.AdvisoryTabGrid.RowHeight   = {72, '1.2x', '1.0x', 38, 28};
+            app.AdvisoryTabGrid.RowHeight   = {72, '1.2x', '1.0x', 38, 34};
             app.AdvisoryTabGrid.ColumnWidth = {'1x'};
             app.AdvisoryTabGrid.Padding     = [12, 10, 12, 8];
             app.AdvisoryTabGrid.RowSpacing  = 8;
@@ -2359,7 +2086,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             [app.AdvReasonKeyLabel,        app.AdvReasonValueLabel]        = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 2, 'Engineering Rationale:');
             [app.AdvDrainageKeyLabel,      app.AdvDrainageValueLabel]      = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 3, 'Drainage / Permeability:');
             [app.AdvSwellKeyLabel,         app.AdvSwellValueLabel]         = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 4, 'Shrink-Swell Hazard:');
-            [app.AdvRollerKeyLabel,        app.AdvRollerValueLabel]        = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 5, 'Compaction / Ground Improvement:');
+            [app.AdvRollerKeyLabel,        app.AdvRollerValueLabel]        = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 5, 'Compaction Equipment:');
             [app.AdvStabilizationKeyLabel, app.AdvStabilizationValueLabel] = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 6, 'Stabilization Strategy:');
             [app.AdvStrengthKeyLabel,      app.AdvStrengthValueLabel]      = app.makeAdvisoryRow(app.AdvisoryDetailsGrid, 7, 'Estimated Shear Strength:');
 
@@ -2388,7 +2115,7 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.ProjectNameEditField.Layout.Column = 2;
 
             app.SampleIDLabel = uilabel(app.MetadataNotesGrid);
-            app.SampleIDLabel.Text          = 'Sample / BH ID:';
+            app.SampleIDLabel.Text          = 'Sample ID:';
             app.SampleIDLabel.FontWeight    = 'bold';
             app.SampleIDLabel.Layout.Row    = 1;
             app.SampleIDLabel.Layout.Column = 3;
@@ -2398,29 +2125,16 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.SampleIDEditField.Layout.Row    = 1;
             app.SampleIDEditField.Layout.Column = 4;
 
-            app.DepthLabel = uilabel(app.MetadataNotesGrid);
-            app.DepthLabel.Text          = 'Depth (m):';
-            app.DepthLabel.FontWeight    = 'bold';
-            app.DepthLabel.Layout.Row    = 2;
-            app.DepthLabel.Layout.Column = 1;
-
-            app.DepthEditField = uieditfield(app.MetadataNotesGrid, 'text');
-            app.DepthEditField.Value           = '';
-            app.DepthEditField.Placeholder     = 'e.g., 1.5 (blank = shallow)';
-            app.DepthEditField.ValueChangedFcn = createCallbackFcn(app, @DepthEditFieldValueChanged, true);
-            app.DepthEditField.Layout.Row      = 2;
-            app.DepthEditField.Layout.Column   = 2;
-
             app.TestedByLabel = uilabel(app.MetadataNotesGrid);
             app.TestedByLabel.Text          = 'Tested By:';
             app.TestedByLabel.FontWeight    = 'bold';
             app.TestedByLabel.Layout.Row    = 2;
-            app.TestedByLabel.Layout.Column = 3;
+            app.TestedByLabel.Layout.Column = 1;
 
             app.TestedByEditField = uieditfield(app.MetadataNotesGrid, 'text');
             app.TestedByEditField.Value         = 'Geotechnical Lab';
             app.TestedByEditField.Layout.Row    = 2;
-            app.TestedByEditField.Layout.Column = 4;
+            app.TestedByEditField.Layout.Column = [2, 4];
 
             app.EngineerNotesLabel = uilabel(app.MetadataNotesGrid);
             app.EngineerNotesLabel.Text              = 'Engineer Notes:';
@@ -2434,26 +2148,33 @@ classdef SoilClassifierApp < matlab.apps.AppBase
             app.EngineerNotesTextArea.Layout.Row    = 3;
             app.EngineerNotesTextArea.Layout.Column = [2, 4];
 
-            % Export Footer Bar
-            app.ExportBarGrid = uigridlayout(app.AdvisoryTabGrid, [1, 2]);
-            app.ExportBarGrid.ColumnWidth   = {'1x', 240};
+            % Export Footer Bar (Unified Lab Sheet & Site Report Export Hub)
+            app.ExportBarGrid = uigridlayout(app.AdvisoryTabGrid, [1, 3]);
+            app.ExportBarGrid.ColumnWidth   = {'1x', 205, 215};
             app.ExportBarGrid.RowHeight     = {'1x'};
             app.ExportBarGrid.Padding       = [0, 0, 0, 0];
-            app.ExportBarGrid.ColumnSpacing = 12;
+            app.ExportBarGrid.ColumnSpacing = 10;
             app.ExportBarGrid.Layout.Row    = 4;
 
             app.ExportStatusLabel = uilabel(app.ExportBarGrid);
-            app.ExportStatusLabel.Text          = 'Ready to export composite light-mode site advisory report (PDF or PNG).';
+            app.ExportStatusLabel.Text          = 'Ready to export light-mode Lab Sheet or Site Advisory Report (PDF or PNG).';
             app.ExportStatusLabel.Layout.Column = 1;
 
+            app.ExportLabSheetButton = uibutton(app.ExportBarGrid, 'push');
+            app.ExportLabSheetButton.Text            = 'Export Lab Sheet (PDF/PNG)';
+            app.ExportLabSheetButton.FontWeight      = 'bold';
+            app.ExportLabSheetButton.FontSize        = 11.5;
+            app.ExportLabSheetButton.ButtonPushedFcn = createCallbackFcn(app, @ExportLabSheetButtonPushed, true);
+            app.ExportLabSheetButton.Layout.Column   = 2;
+
             app.ExportReportButton = uibutton(app.ExportBarGrid, 'push');
-            app.ExportReportButton.Text            = 'Export Lab Report (PDF/PNG)';
+            app.ExportReportButton.Text            = 'Export Site Report (PDF/PNG)';
             app.ExportReportButton.FontWeight      = 'bold';
-            app.ExportReportButton.FontSize        = 12;
+            app.ExportReportButton.FontSize        = 11.5;
             app.ExportReportButton.BackgroundColor = app.ACCENT_BLUE;
             app.ExportReportButton.FontColor       = app.TEXT_WHITE;
             app.ExportReportButton.ButtonPushedFcn = createCallbackFcn(app, @ExportReportButtonPushed, true);
-            app.ExportReportButton.Layout.Column   = 2;
+            app.ExportReportButton.Layout.Column   = 3;
 
             % Scope Note Footer
             app.ScopeNoteLabel = uilabel(app.AdvisoryTabGrid);

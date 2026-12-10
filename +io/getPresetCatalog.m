@@ -10,7 +10,12 @@ function [presetNames, catalogTable] = getPresetCatalog()
         'Lean Clay (CL)';
         'Low-Plasticity Silt (ML)';
         'Clayey Sand (SC)';
-        'Silty Clay (CL-ML)'
+        'Silty Clay (CL-ML)';
+        'Well-Graded Sand (SW)';
+        'Poorly-Graded Sand (SP)';
+        'Silty Sand (SM)';
+        'Clayey Gravel (GC)';
+        'Elastic Silt (MH)'
     };
 
     if nargout > 1

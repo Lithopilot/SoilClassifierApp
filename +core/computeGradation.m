@@ -41,7 +41,8 @@ function grad = computeGradation(opening_mm, retained_g, pan_g)
     pctPassing  = 100.0 * (1.0 - (cumRetained ./ totalWeight));
     pctPassing  = max(0, min(100, pctPassing));
 
-    % Standard sieve boundary lookups (#4 = 4.75 mm, #200 = 0.075 mm)
+    % Standard sieve boundary lookups (75 mm, #4 = 4.75 mm, #200 = 0.075 mm)
+    pass75mm  = interpPctAtSize(opening_mm, pctPassing, 75.0);
     passNo4   = interpPctAtSize(opening_mm, pctPassing, 4.75);
     passNo10  = interpPctAtSize(opening_mm, pctPassing, 2.00);
     passNo40  = interpPctAtSize(opening_mm, pctPassing, 0.425);
@@ -74,6 +75,7 @@ function grad = computeGradation(opening_mm, retained_g, pan_g)
     grad.pan_g       = pan_g;
     grad.totalWeight = totalWeight;
     grad.pctPassing  = pctPassing;
+    grad.pass75mm    = pass75mm;
     grad.passNo4     = passNo4;
     grad.passNo10    = passNo10;
     grad.passNo40    = passNo40;

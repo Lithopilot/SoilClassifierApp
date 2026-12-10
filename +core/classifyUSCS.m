@@ -11,7 +11,7 @@ function uscs = classifyUSCS(grad, att)
     PI     = att.PI;
 
     aLine = 0.73 * (LL - 20.0);
-    inDualZone = (PI >= 4.0) && (PI <= 7.0) && (PI >= aLine) && (LL >= 12.0) && (LL <= 29.6);
+    inDualZone = (PI >= 4.0) && (PI <= 7.0) && (PI >= aLine);
 
     traceSteps = strings(0, 1);
 
@@ -38,12 +38,15 @@ function uscs = classifyUSCS(grad, att)
             elseif fines <= 12.0
                 firstPart = 'GP';
                 if isWellGraded, firstPart = 'GW'; end
-                if inDualZone || PI < aLine
-                    secondPart = 'GM';
-                    qual = 'with silt';
-                else
+                if inDualZone
+                    secondPart = 'GC';
+                    qual = 'with silty clay';
+                elseif PI >= aLine && PI > 7.0
                     secondPart = 'GC';
                     qual = 'with clay';
+                else
+                    secondPart = 'GM';
+                    qual = 'with silt';
                 end
                 sym = [firstPart '-' secondPart];
                 if strcmp(firstPart, 'GW')
@@ -86,12 +89,15 @@ function uscs = classifyUSCS(grad, att)
             elseif fines <= 12.0
                 firstPart = 'SP';
                 if isWellGraded, firstPart = 'SW'; end
-                if inDualZone || PI < aLine
-                    secondPart = 'SM';
-                    qual = 'with silt';
-                else
+                if inDualZone
+                    secondPart = 'SC';
+                    qual = 'with silty clay';
+                elseif PI >= aLine && PI > 7.0
                     secondPart = 'SC';
                     qual = 'with clay';
+                else
+                    secondPart = 'SM';
+                    qual = 'with silt';
                 end
                 sym = [firstPart '-' secondPart];
                 if strcmp(firstPart, 'SW')
@@ -127,9 +133,9 @@ function uscs = classifyUSCS(grad, att)
             if inDualZone
                 sym = 'CL-ML'; name = 'Silty clay';
                 plastNote = sprintf('PI = %.1f%% falls in hatched zone (4 <= PI <= 7 and >= A-Line %.1f%%)', PI, aLine);
-            elseif PI > aLine && PI > 7.0
+            elseif PI >= aLine && PI > 7.0
                 sym = 'CL'; name = 'Lean clay';
-                plastNote = sprintf('PI = %.1f%% > A-Line (%.1f%%) and PI > 7%%', PI, aLine);
+                plastNote = sprintf('PI = %.1f%% >= A-Line (%.1f%%) and PI > 7%%', PI, aLine);
             else
                 sym = 'ML'; name = 'Silt';
                 plastNote = sprintf('PI = %.1f%% plots below A-Line (%.1f%%) or below PI = 4%%', PI, aLine);

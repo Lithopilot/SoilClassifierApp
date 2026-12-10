@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SoilClassifierApp — Complete Explorable Decision Tree (71 Leaves)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-alt: #162033;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --cyan: #0ea5e9;
+    --cyan-dim: #075985;
+    --green: #16a34a;
+    --green-bg: rgba(22, 163, 74, 0.16);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.16);
+    --purple: #a855f7;
+    --purple-bg: rgba(168, 85, 247, 0.18);
+    --blue-bg: rgba(14, 165, 233, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+  }
+  .app-shell {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    height: 100vh;
+    width: 100vw;
+  }
+  /* Header */
+  header {
+    background: #0b1220;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand h1 {
+    margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.2px; color: #f8fafc;
+  }
+  .brand p {
+    margin: 2px 0 0; font-size: 11.5px; color: var(--muted);
+  }
+  .stats-row {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  }
+  .pill {
+    font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    white-space: nowrap;
+  }
+  .pill.verified { border-color: #15803d; background: var(--green-bg); color: #86efac; }
+  .pill.bugfix   { border-color: #b91c1c; background: var(--red-bg); color: #fca5a5; }
+  .pill.newrule  { border-color: #7e22ce; background: var(--purple-bg); color: #d8b4fe; }
+  .pill.qual     { border-color: #b45309; background: var(--amber-bg); color: #fde68a; }
+
+  /* Toolbar */
+  .toolbar {
+    background: var(--panel-alt);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .seg-group {
+    display: inline-flex; background: #0b1220; border: 1px solid var(--border);
+    border-radius: 7px; padding: 2px; gap: 2px;
+  }
+  .seg-btn, .btn {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 5px;
+    cursor: pointer; transition: all 0.12s ease;
+  }
+  .seg-btn:hover, .btn:hover { color: #fff; background: rgba(255,255,255,0.06); }
+  .seg-btn.active { background: var(--cyan-dim); color: #fff; }
+  .btn {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+  }
+  .btn.primary { background: var(--cyan-dim); border-color: var(--cyan); color: #fff; }
+  select, input[type="search"] {
+    background: #0b1220; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 9px; font-size: 12px; outline: none;
+  }
+  input[type="search"] { width: 220px; }
+  input[type="search"]:focus, select:focus { border-color: var(--cyan); }
+  .spacer { flex: 1; }
+
+  /* Main workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 370px;
+    min-height: 0;
+    height: 100%;
+  }
+  @media (max-width: 1020px) {
+    .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 280px; }
+  }
+
+  /* Canvas View */
+  .canvas-wrap {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.11) 1px, transparent 0);
+    background-size: 24px 24px;
+    cursor: grab;
+  }
+  .canvas-wrap.dragging { cursor: grabbing; }
+  svg#treeSvg { width: 100%; height: 100%; display: block; user-select: none; }
+
+  .canvas-hud {
+    position: absolute; bottom: 12px; left: 12px;
+    display: flex; gap: 6px; align-items: center;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+    padding: 5px 8px; border-radius: 8px; font-size: 11px; color: var(--muted);
+    backdrop-filter: blur(6px);
+  }
+  .canvas-hud button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; width: 24px; height: 22px; cursor: pointer; font-weight: 700;
+  }
+  .canvas-hud button:hover { border-color: var(--cyan); color: #fff; }
+
+  .legend-hud {
+    position: absolute; top: 10px; left: 12px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 8px; font-size: 11px; color: var(--muted);
+    pointer-events: none;
+  }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+  /* Matrix / Outline View */
+  .matrix-wrap {
+    display: none;
+    overflow: auto;
+    padding: 14px 18px;
+    background: var(--bg);
+  }
+  .matrix-wrap.active { display: block; }
+  .canvas-wrap.hidden { display: none; }
+
+  .layer-section {
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--panel-alt);
+  }
+  .layer-head {
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    font-weight: 700; font-size: 13px;
+  }
+  table.audit-tbl {
+    width: 100%; border-collapse: collapse; font-size: 12px;
+  }
+  table.audit-tbl th {
+    text-align: left; padding: 7px 10px; background: #131d31; color: var(--muted);
+    font-weight: 600; border-bottom: 1px solid var(--border); position: sticky; top: 0;
+  }
+  table.audit-tbl td {
+    padding: 7px 10px; border-bottom: 1px solid rgba(51,65,85,0.55); vertical-align: top;
+  }
+  table.audit-tbl tr:hover { background: rgba(14, 165, 233, 0.08); cursor: pointer; }
+  table.audit-tbl tr.selected-row { background: rgba(14, 165, 233, 0.18); }
+
+  /* Inspector Drawer */
+  aside.inspector {
+    background: var(--panel-alt);
+    border-left: 1px solid var(--border);
+    padding: 14px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .insp-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); font-weight: 700;
+  }
+  .insp-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 12px;
+  }
+  .insp-card h2 { margin: 0 0 6px; font-size: 14.5px; color: #f8fafc; line-height: 1.3; }
+  .kv { margin-bottom: 8px; }
+  .kv:last-child { margin-bottom: 0; }
+  .kv-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 2px; font-weight: 700; }
+  .kv-val { font-size: 12.5px; color: var(--text); line-height: 1.45; }
+  code.cond {
+    display: block; background: #0b1220; border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 9px; font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 11.5px; color: #7dd3fc; white-space: pre-wrap; word-break: break-word;
+  }
+  .crumb {
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; color: var(--muted);
+  }
+  .crumb span { background: #0b1220; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+  .badge {
+    display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px;
+    border-radius: 4px; letter-spacing: 0.2px;
+  }
+  .b-verified { background: var(--green-bg); color: #86efac; border: 1px solid #15803d; }
+  .b-bugfix   { background: var(--red-bg); color: #fca5a5; border: 1px solid #b91c1c; }
+  .b-newrule  { background: var(--purple-bg); color: #d8b4fe; border: 1px solid #7e22ce; }
+  .b-qual     { background: var(--amber-bg); color: #fde68a; border: 1px solid #b45309; }
+  .b-good     { background: #15803d; color: #fff; }
+  .b-fair     { background: #d97706; color: #111827; }
+  .b-poor     { background: #dc2626; color: #fff; }
+  .b-info     { background: #0369a1; color: #fff; }
+
+  /* SVG node styling */
+  .edge { fill: none; stroke: #475569; stroke-width: 1.5; }
+  .edge.hi { stroke: #38bdf8; stroke-width: 2.5; }
+  .edge.dim { stroke: #1e293b; opacity: 0.35; }
+  .node-g { cursor: pointer; }
+  .node-rect { rx: 7; ry: 7; stroke-width: 1.5; transition: filter 0.1s; }
+  .node-g:hover .node-rect { filter: brightness(1.18); }
+  .node-g.selected .node-rect { stroke: #38bdf8 !important; stroke-width: 2.8 !important; }
+  .node-g.dim { opacity: 0.22; }
+  .node-title { font-size: 11.5px; font-weight: 700; fill: #f8fafc; pointer-events: none; }
+  .node-sub   { font-size: 9.8px; fill: #cbd5e1; pointer-events: none; }
+  .node-id    { font-size: 9.2px; font-weight: 700; fill: #94a3b8; pointer-events: none; }
+  .toggle-circle { fill: #0f172a; stroke: #64748b; stroke-width: 1.3; cursor: pointer; }
+  .toggle-circle:hover { stroke: #38bdf8; fill: #075985; }
+  .toggle-txt { font-size: 10px; font-weight: 700; fill: #e2e8f0; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header>
+    <div class="brand">
+      <h1>SoilClassifierApp — Complete Explorable Decision Tree Explorer</h1>
+      <p>Factored Deterministic Engine: ASTM D2487-06 • AASHTO M 145 • NSCP 2015 (Sec. 303–304) • DPWH Blue Book Vol. II</p>
+    </div>
+    <div class="stats-row" id="statsRow"></div>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg-group" id="viewSwitch">
+      <button class="seg-btn active" data-view="canvas">Visual Tree Diagram</button>
+      <button class="seg-btn" data-view="matrix">Full Audit Table (All Leaves)</button>
+    </div>
+
+    <div class="seg-group" id="layerSwitch">
+      <button class="seg-btn active" data-layer="all">All 4 Trees</button>
+      <button class="seg-btn" data-layer="uscs">1. USCS</button>
+      <button class="seg-btn" data-layer="aashto">2. AASHTO</button>
+      <button class="seg-btn" data-layer="suit">3. Suitability</button>
+      <button class="seg-btn" data-layer="props">4. Soil Props</button>
+    </div>
+
+    <select id="statusFilter" title="Filter by audit status">
+      <option value="all">Status: All</option>
+      <option value="verified">Verified Existing</option>
+      <option value="bugfix">Planned Bugfix</option>
+      <option value="newrule">New PH Standard Rule</option>
+      <option value="qual">Tightened / Qualified</option>
+    </select>
+
+    <input type="search" id="searchBox" placeholder="Search leaves (e.g. SP-SC, NSCP, 104, Hazen)..." />
+
+    <div class="spacer"></div>
+
+    <button class="btn" id="btnExpandAll">Expand All</button>
+    <button class="btn" id="btnCollapseLayers">Collapse Branches</button>
+    <button class="btn" id="btnFit">Fit to Screen</button>
+    <button class="btn primary" id="btnExportSvg">Download SVG</button>
+  </div>
+
+  <div class="workspace">
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="legend-hud">
+        <span><i class="dot" style="background:#16a34a"></i>Verified</span>
+        <span><i class="dot" style="background:#ef4444"></i>ASTM/Logic Bugfix</span>
+        <span><i class="dot" style="background:#a855f7"></i>New PH Rule</span>
+        <span><i class="dot" style="background:#f59e0b"></i>Tightened / Qualified</span>
+        <span>• Scroll to zoom • Drag to pan • Click node to inspect • Click (+/-) to fold</span>
+      </div>
+      <svg id="treeSvg" xmlns="http://www.w3.org/2000/svg">
+        <g id="viewport"></g>
+      </svg>
+      <div class="canvas-hud">
+        <button id="zoomOut" title="Zoom out">−</button>
+        <span id="zoomPct">100%</span>
+        <button id="zoomIn" title="Zoom in">+</button>
+        <button id="zoomReset" title="Reset view" style="width:auto;padding:0 7px;">Fit</button>
+        <span id="matchCount" style="margin-left:6px;color:#7dd3fc;"></span>
+      </div>
+    </div>
+
+    <div class="matrix-wrap" id="matrixWrap"></div>
+
+    <aside class="inspector" id="inspector">
+      <div class="insp-title">Node Inspector</div>
+      <div class="insp-card" id="inspContent">
+        <h2>Click any node or leaf</h2>
+        <p style="font-size:12px;color:var(--muted);margin:0;">
+          Select any node in the visual tree or audit table to inspect its exact condition, deterministic output, MATLAB source file, ground-truth standard clause, and root-to-leaf path.
+        </p>
+      </div>
+      <div class="insp-card">
+        <div class="kv-label">Quick Navigation Tips</div>
+        <div class="kv-val" style="font-size:11.8px;color:var(--muted);">
+          • Use the <b>Layer tabs</b> above to focus on 1 tree at a time (e.g. <b>1. USCS</b> or <b>3. Suitability</b>) for spacious reading.<br/>
+          • Filter by <b>Status: Planned Bugfix</b> to immediately highlight the ASTM D2487 compliance fixes.<br/>
+          • Click <b>Download SVG</b> to save the currently visible expanded diagram as a crisp vector file for slides or reports.
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+// =========================================================================
+// COMPLETE 71-LEAF GROUND-TRUTH DECISION TREE DATA MODEL
+// =========================================================================
+function leaf(id, title, sub, condition, output, file, standard, status, tone, notes) {
+  return { id, title, sub, condition, output, file, standard, status: status || 'verified', tone: tone || 'info', notes: notes || '', isLeaf: true };
+}
+function branch(title, sub, condition, file, standard, children, layerKey) {
+  return { title, sub, condition: condition || '', file: file || '', standard: standard || '', children: children || [], layerKey: layerKey || '', isLeaf: false, collapsed: false };
+}
+
+const TREE_ROOT = branch(
+  "SoilClassifierApp Deterministic Engine",
+  "4 Factored Trees (71 Leaves)",
+  "Inputs: Sieve Retained (75mm..0.075mm), Pan, LL/PL Trials, Target Project",
+  "+core/ (Full Pipeline)",
+  "ASTM D2487-06 | AASHTO M 145 | NSCP 2015 | DPWH Blue Book Vol. II",
+  [
+    // =====================================================================
+    // TREE 1: USCS CLASSIFICATION (27 LEAVES / 23 SYMBOLS)
+    // =====================================================================
+    branch(
+      "1. USCS Classification Tree",
+      "23 Symbols / 27 Group-Name Leaves (Inorganic Soils)",
+      "core.classifyUSCS(grad, att) — minus 75 mm fraction",
+      "+core/classifyUSCS.m",
+      "ASTM D2487-06 (Sec. 1.2, 9.4, 11, 12)",
+      [
+        branch("Coarse-Grained Soils", "Fines < 50% (Passing No. 200)", "grad.finesPct < 50.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12", [
+          branch("Gravels (G*)", "% Gravel > % Sand", "grad.gravelPct > grad.sandPct", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.1", [
+            branch("Clean Gravel", "Fines < 5%", "fines < 5.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3", [
+              leaf("L-001", "GW", "Well-graded gravel", "fines < 5 && Cu >= 4.0 && 1.0 <= Cc <= 3.0", "GW — Well-graded gravel", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3.1", "verified", "good"),
+              leaf("L-002", "GP", "Poorly graded gravel", "fines < 5 && !(Cu >= 4.0 && 1.0 <= Cc <= 3.0)", "GP — Poorly graded gravel", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3.2", "verified", "info")
+            ]),
+            branch("Dual-Symbol Gravel", "5% <= Fines <= 12%", "5.0 <= fines <= 12.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 & Note 10", [
+              branch("Well-Graded Base (GW-*)", "Cu >= 4 && 1 <= Cc <= 3", "Cu >= 4.0 && 1.0 <= Cc <= 3.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.1", [
+                leaf("L-003", "GW-GM", "Well-graded gravel with silt", "PI < aLine || PI < 4.0", "GW-GM — Well-graded gravel with silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "bugfix", "info", "BUGFIX: Must include PI < 4.0 check so low-LL soils above A-line with PI < 4 classify as silty (GM), not clayey (GC)."),
+                leaf("L-004", "GW-GC (Silty Clay)", "Well-graded gravel with silty clay", "4.0 <= PI <= 7.0 && PI >= aLine (CL-ML hatched zone)", "GW-GC — Well-graded gravel with silty clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 Note 10", "bugfix", "info", "BUGFIX: Previously routed CL-ML hatched zone to GW-GM; ASTM D2487 Note 10 mandates GC ('with silty clay')."),
+                leaf("L-005", "GW-GC", "Well-graded gravel with clay", "PI > 7.0 && PI >= aLine", "GW-GC — Well-graded gravel with clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "verified", "info")
+              ]),
+              branch("Poorly Graded Base (GP-*)", "Fails Cu >= 4 or Cc in [1,3]", "!(Cu >= 4.0 && 1.0 <= Cc <= 3.0)", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.1", [
+                leaf("L-006", "GP-GM", "Poorly graded gravel with silt", "PI < aLine || PI < 4.0", "GP-GM — Poorly graded gravel with silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "bugfix", "info", "BUGFIX: Must include PI < 4.0 check."),
+                leaf("L-007", "GP-GC (Silty Clay)", "Poorly graded gravel with silty clay", "4.0 <= PI <= 7.0 && PI >= aLine (CL-ML hatched zone)", "GP-GC — Poorly graded gravel with silty clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 Note 10", "bugfix", "info", "BUGFIX: ASTM D2487 Note 10 mandates GP-GC ('with silty clay'), previously gave GP-GM."),
+                leaf("L-008", "GP-GC", "Poorly graded gravel with clay", "PI > 7.0 && PI >= aLine", "GP-GC — Poorly graded gravel with clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "verified", "info")
+              ])
+            ]),
+            branch("Gravel with Fines", "Fines > 12%", "fines > 12.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4", [
+              leaf("L-009", "GC-GM", "Silty, clayey gravel", "4.0 <= PI <= 7.0 && PI >= aLine", "GC-GM — Silty, clayey gravel", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.3 / Table 1 Note F", "verified", "info"),
+              leaf("L-010", "GC", "Clayey gravel", "PI > 7.0 && PI >= aLine", "GC — Clayey gravel", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.1", "verified", "info"),
+              leaf("L-011", "GM", "Silty gravel", "PI < aLine || PI < 4.0", "GM — Silty gravel", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.2", "verified", "info")
+            ])
+          ]),
+          branch("Sands (S*)", "% Sand >= % Gravel", "grad.sandPct >= grad.gravelPct", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.2", [
+            branch("Clean Sand", "Fines < 5%", "fines < 5.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3", [
+              leaf("L-012", "SW", "Well-graded sand", "fines < 5 && Cu >= 6.0 && 1.0 <= Cc <= 3.0", "SW — Well-graded sand", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3.1", "verified", "good"),
+              leaf("L-013", "SP", "Poorly graded sand", "fines < 5 && !(Cu >= 6.0 && 1.0 <= Cc <= 3.0)", "SP — Poorly graded sand", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.3.2", "verified", "info")
+            ]),
+            branch("Dual-Symbol Sand", "5% <= Fines <= 12%", "5.0 <= fines <= 12.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 & Note 10", [
+              branch("Well-Graded Base (SW-*)", "Cu >= 6 && 1 <= Cc <= 3", "Cu >= 6.0 && 1.0 <= Cc <= 3.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.1", [
+                leaf("L-014", "SW-SM", "Well-graded sand with silt", "PI < aLine || PI < 4.0", "SW-SM — Well-graded sand with silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "bugfix", "info", "BUGFIX: Must include PI < 4.0 check."),
+                leaf("L-015", "SW-SC (Silty Clay)", "Well-graded sand with silty clay", "4.0 <= PI <= 7.0 && PI >= aLine (CL-ML hatched zone)", "SW-SC — Well-graded sand with silty clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 Note 10", "bugfix", "info", "BUGFIX: Previously gave SW-SM; ASTM Note 10 requires SW-SC."),
+                leaf("L-016", "SW-SC", "Well-graded sand with clay", "PI > 7.0 && PI >= aLine", "SW-SC — Well-graded sand with clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "verified", "info")
+              ]),
+              branch("Poorly Graded Base (SP-*)", "Fails Cu >= 6 or Cc in [1,3]", "!(Cu >= 6.0 && 1.0 <= Cc <= 3.0)", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.1", [
+                leaf("L-017", "SP-SM", "Poorly graded sand with silt", "PI < aLine || PI < 4.0", "SP-SM — Poorly graded sand with silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "bugfix", "info", "BUGFIX: Confirmed via test (8% fines, LL=22, PI=2) which previously gave SP-SC."),
+                leaf("L-018", "SP-SC (Silty Clay)", "Poorly graded sand with silty clay", "4.0 <= PI <= 7.0 && PI >= aLine (CL-ML hatched zone)", "SP-SC — Poorly graded sand with silty clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5 Note 10", "bugfix", "info", "BUGFIX: Confirmed via verbatim ASTM Note 10 example (10% fines, LL=20, PI=6 -> SP-SC), previously gave SP-SM."),
+                leaf("L-019", "SP-SC", "Poorly graded sand with clay", "PI > 7.0 && PI >= aLine", "SP-SC — Poorly graded sand with clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.5.2", "verified", "info")
+              ])
+            ]),
+            branch("Sand with Fines", "Fines > 12%", "fines > 12.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4", [
+              leaf("L-020", "SC-SM", "Silty, clayey sand", "4.0 <= PI <= 7.0 && PI >= aLine", "SC-SM — Silty, clayey sand", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.3", "verified", "info"),
+              leaf("L-021", "SC", "Clayey sand", "PI > 7.0 && PI >= aLine", "SC — Clayey sand", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.1", "verified", "info"),
+              leaf("L-022", "SM", "Silty sand", "PI < aLine || PI < 4.0", "SM — Silty sand", "+core/classifyUSCS.m", "ASTM D2487 Sec. 12.4.2", "verified", "info")
+            ])
+          ])
+        ]),
+        branch("Fine-Grained Soils", "Fines >= 50% (Inorganic Mineral Only)", "grad.finesPct >= 50.0 (OL/OH/Pt out of scope)", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1–11.2", [
+          branch("Low Plasticity (*L)", "LL < 50%", "att.LL < 50.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1.1 / 11.2.1", [
+            leaf("L-023", "CL-ML", "Silty clay", "4.0 <= PI <= 7.0 && PI >= aLine", "CL-ML — Silty clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1.3", "verified", "fair"),
+            leaf("L-024", "CL", "Lean clay", "PI > 7.0 && PI >= aLine", "CL — Lean clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1.1 & Table 1", "bugfix", "fair", "BUGFIX: Line 130 used strict PI > aLine instead of PI >= aLine ('on or above A-line')."),
+            leaf("L-025", "ML", "Silt", "PI < aLine || PI < 4.0", "ML — Silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.2.1", "verified", "fair")
+          ]),
+          branch("High Plasticity (*H)", "LL >= 50%", "att.LL >= 50.0", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1.2 / 11.2.2", [
+            leaf("L-026", "CH", "Fat clay", "PI >= aLine", "CH — Fat clay", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.1.2", "verified", "poor"),
+            leaf("L-027", "MH", "Elastic silt", "PI < aLine", "MH — Elastic silt", "+core/classifyUSCS.m", "ASTM D2487 Sec. 11.2.2", "verified", "poor")
+          ])
+        ])
+      ],
+      "uscs"
+    ),
+
+    // =====================================================================
+    // TREE 2: AASHTO CLASSIFICATION & GROUP INDEX (15 LEAVES)
+    // =====================================================================
+    branch(
+      "2. AASHTO Classification & GI Tree",
+      "12 Soil Groups + 3 Group Index Formula Rules",
+      "core.classifyAASHTO(grad, att) — Left-to-Right Elimination",
+      "+core/classifyAASHTO.m",
+      "AASHTO M 145 (Tables 1–2, Sec. 5–7)",
+      [
+        branch("Granular Materials", "<= 35% Passing No. 200", "grad.passNo200 <= 35.0", "+core/classifyAASHTO.m", "AASHTO M 145 Table 2", [
+          leaf("L-028", "A-1-a", "Stone fragments, gravel & sand", "p10 <= 50 && p40 <= 30 && p200 <= 15 && PI <= 6", "A-1-a (0) — Excellent-to-Good", "+core/classifyAASHTO.m", "AASHTO M 145 Table 2", "verified", "good"),
+          leaf("L-029", "A-1-b", "Gravel and coarse sand", "p40 <= 50 && p200 <= 25 && PI <= 6", "A-1-b (0) — Excellent-to-Good", "+core/classifyAASHTO.m", "AASHTO M 145 Table 2", "verified", "good"),
+          leaf("L-030", "A-3", "Fine sand (Non-Plastic)", "p40 > 50 && p200 <= 10 && PI == 0", "A-3 (0) — Excellent-to-Good", "+core/classifyAASHTO.m", "AASHTO M 145 Table 2", "verified", "good"),
+          leaf("L-031", "A-2-4", "Silty/clayey gravel & sand", "p200 <= 35 && LL <= 40 && PI <= 10", "A-2-4 (0) — Good granular", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.1.3.1", "verified", "good"),
+          leaf("L-032", "A-2-5", "Silty/clayey gravel & sand (high LL)", "p200 <= 35 && LL > 40 && PI <= 10", "A-2-5 (0) — Good granular", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.1.3.1", "verified", "good"),
+          leaf("L-033", "A-2-6", "Clayey gravel and sand", "p200 <= 35 && LL <= 40 && PI > 10", "A-2-6 (GI) — Fair granular-clay", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.1.3.2", "verified", "fair"),
+          leaf("L-034", "A-2-7", "Clayey gravel & sand (high LL)", "p200 <= 35 && LL > 40 && PI > 10", "A-2-7 (GI) — Fair granular-clay", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.1.3.2", "verified", "fair")
+        ]),
+        branch("Silt-Clay Materials", "> 35% Passing No. 200", "grad.passNo200 > 35.0", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2", [
+          leaf("L-035", "A-4", "Silty soils", "p200 > 35 && LL <= 40 && PI <= 10", "A-4 (GI) — Fair-to-Poor silt", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2.1", "verified", "fair"),
+          leaf("L-036", "A-5", "Elastic silty soils", "p200 > 35 && LL > 40 && PI <= 10", "A-5 (GI) — Poor elastic silt", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2.2", "verified", "poor"),
+          leaf("L-037", "A-6", "Clayey soils", "p200 > 35 && LL <= 40 && PI > 10", "A-6 (GI) — Poor plastic clay", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2.3", "verified", "poor"),
+          leaf("L-038", "A-7-5", "Moderate-PI clayey soils", "p200 > 35 && LL > 40 && PI > 10 && PI <= LL - 30", "A-7-5 (GI) — Poor clayey soil", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2.4.1", "verified", "poor"),
+          leaf("L-039", "A-7-6", "High-PI clayey soils", "p200 > 35 && LL > 40 && PI > 10 && PI > LL - 30", "A-7-6 (GI) — Very poor high-PI clay", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 5.2.4.2", "verified", "poor")
+        ]),
+        branch("Group Index (GI) Rules", "3 Orthogonal Formula Paths", "Floor at 0, round to nearest integer", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 6.1–6.3 & 7.1.6", [
+          leaf("L-040", "GI = 0 (Fixed / NP)", "Granular A-1/A-3/A-2-4/A-2-5 or NP", "grp in {A-1-a,A-1-b,A-3,A-2-4,A-2-5} || (att.isNonPlastic && isempty(llBlows))", "GI = 0", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 7.1.1 & 7.1.6", "newrule", "good", "Adds explicit Sec. 7.1.6 guard for Non-Plastic soils where LL cannot be determined."),
+          leaf("L-041", "Partial GI (PI Only)", "Clayey granular A-2-6, A-2-7", "grp in {A-2-6, A-2-7}", "GI = max(0, round(0.01*(F-15)*(PI-10)))", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 6.3", "verified", "fair"),
+          leaf("L-042", "Full GI (LL + PI)", "Silt-clay A-4, A-5, A-6, A-7-5, A-7-6", "grp in {A-4, A-5, A-6, A-7-5, A-7-6} && !NP", "GI = max(0, round((F-35)[0.2+0.005(LL-40)] + 0.01(F-15)(PI-10)))", "+core/classifyAASHTO.m", "AASHTO M 145 Sec. 6.1", "verified", "info")
+        ])
+      ],
+      "aashto"
+    ),
+
+    // =====================================================================
+    // TREE 3: PROJECT SUITABILITY TREE (16 LEAVES)
+    // =====================================================================
+    branch(
+      "3. Project Suitability Tree",
+      "4 Construction Projects (14 Base Leaves + 2 PH Compliance Flags)",
+      "core.evaluateSuitability(uscs, aash, grad, att, targetProject)",
+      "+core/evaluateSuitability.m",
+      "DPWH Blue Book Item 104 | NSCP 2015 Sec. 303–304",
+      [
+        branch("Highway Subgrade", "AASHTO & DPWH Item 104.2 Screening", "targetProject == 'Highway Subgrade'", "+core/evaluateSuitability.m", "AASHTO M 145 & DPWH Blue Book Item 104", [
+          leaf("L-043", "UNSUITABLE (DPWH 104.2)", "Embankment Unsuitable Override", "LL > 80.0 || PI > 55.0", "UNSUITABLE (POOR) — Prohibited embankment material per DPWH Blue Book Item 104.2(2)(c).", "+core/evaluateSuitability.m", "DPWH Blue Book Vol. II Item 104.2(2)(c)", "newrule", "poor", "Forces UNSUITABLE regardless of group when LL > 80 or PI > 55."),
+          leaf("L-044", "SUITABLE (GOOD)", "Strong granular subgrade", "aash.group in {A-1-a, A-1-b, A-3, A-2-4, A-2-5}", "SUITABLE (GOOD) — Low swell risk granular subgrade.", "+core/evaluateSuitability.m", "AASHTO M 145 Sec. 7.1.1", "verified", "good"),
+          leaf("L-045", "CAUTION (FAIR)", "Moderate subgrade", "aash.group in {A-2-6, A-2-7, A-4}", "CAUTION (FAIR) — Needs drainage & moisture-controlled compaction.", "+core/evaluateSuitability.m", "AASHTO M 145 Sec. 7.1.2", "verified", "fair"),
+          leaf("L-046", "UNSUITABLE (POOR)", "High-plasticity / elastic silt-clay", "aash.group in {A-5, A-6, A-7-5, A-7-6}", "UNSUITABLE (POOR) — Pumping, swell & low subgrade support.", "+core/evaluateSuitability.m", "AASHTO M 145 Sec. 7.1.2", "verified", "poor")
+        ]),
+        branch("Shallow Building Foundation", "USCS & NSCP 2015 Screening", "targetProject == 'Shallow Building Foundation'", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303 & Table 304-1", [
+          leaf("L-047", "SUITABLE (GOOD)", "Clean granular bearing soil", "startsWith(sym, {'GW','GP','SW','SP'})", "SUITABLE (GOOD) — High bearing potential & low consolidation (verify density via SPT).", "+core/evaluateSuitability.m", "NSCP 2015 Table 304-1 (100/75 kPa)", "qual", "good", "Qualified: sandy soils also receive NSCP 303.4 liquefaction caution."),
+          leaf("L-048", "CAUTION (FAIR)", "Mixed granular or low-PI clay", "startsWith(sym, {'GM','GC','SM','SC','CL'}) && PI <= 20.0", "CAUTION (FAIR) — Check settlement, groundwater & SPT N-values.", "+core/evaluateSuitability.m", "NSCP 2015 Table 304-1 (75/50 kPa)", "verified", "fair"),
+          leaf("L-049", "UNSUITABLE (POOR)", "Compressible or expansive fines", "sym in {CH, MH, ML, CL-ML} || (sym == CL && PI > 20.0)", "UNSUITABLE (POOR) — High compressibility/swell hazard; evaluate deep foundations or undercut.", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.5 / Table 304-1", "verified", "poor")
+        ]),
+        branch("Retaining Wall Backfill", "Drainage & DPWH Item 104.2 Screening", "targetProject == 'Retaining Wall Backfill'", "+core/evaluateSuitability.m", "DPWH Blue Book Item 104 & Geotech Practice", [
+          leaf("L-050", "UNSUITABLE (DPWH 104.2)", "Prohibited High-LL/PI Fill", "LL > 80.0 || PI > 55.0", "UNSUITABLE (POOR) — Prohibited under DPWH Blue Book Item 104.2(2)(c).", "+core/evaluateSuitability.m", "DPWH Blue Book Item 104.2(2)(c)", "newrule", "poor"),
+          leaf("L-051", "SUITABLE (GOOD)", "Free-draining granular backfill", "fines <= 12.0 && PI <= 6.0", "SUITABLE (GOOD) — Prevents hydrostatic pressure buildup behind wall.", "+core/evaluateSuitability.m", "Geotech Retaining Wall Practice", "verified", "good"),
+          leaf("L-052", "CAUTION (FAIR)", "Semi-pervious conditional backfill", "fines <= 25.0 && PI <= 15.0", "CAUTION (FAIR) — Requires weep holes & geotextile filter drains.", "+core/evaluateSuitability.m", "Geotech Retaining Wall Practice", "verified", "fair"),
+          leaf("L-053", "UNSUITABLE (POOR)", "Impervious / swelling backfill", "fines > 25.0 || PI > 15.0", "UNSUITABLE (POOR) — Poor drainage & lateral swell pressure hazard.", "+core/evaluateSuitability.m", "Geotech Retaining Wall Practice", "verified", "poor")
+        ]),
+        branch("Earth Dam / Pond Liner", "Impervious Barrier Screening", "targetProject == 'Earth Dam / Pond Liner'", "+core/evaluateSuitability.m", "Preliminary Containment Practice", [
+          leaf("L-054", "SUITABLE (GOOD)", "Low-permeability clay barrier", "sym in {CL, CH, GC, SC} && fines >= 25.0", "SUITABLE (GOOD) — Low-permeability water-retaining clay (confirm lab k <= 1e-7 cm/s).", "+core/evaluateSuitability.m", "Containment Liner Screening", "verified", "good"),
+          leaf("L-055", "CAUTION (FAIR)", "Semi-pervious liner material", "sym in {GM, SM, ML, CL-ML} && fines >= 15.0", "CAUTION (FAIR) — Moderate seepage; requires heavy compaction or bentonite/clay blend.", "+core/evaluateSuitability.m", "Containment Liner Screening", "verified", "fair"),
+          leaf("L-056", "UNSUITABLE (POOR)", "Porous granular soil", "Otherwise (clean gravel/sand or fines < 15%)", "UNSUITABLE (POOR) — Too porous; requires HDPE/GCL geomembrane or imported clay.", "+core/evaluateSuitability.m", "Containment Liner Screening", "verified", "poor")
+        ]),
+        branch("Orthogonal PH Compliance Flags", "Appended to Rationale (No Tree Explosion)", "Checked independently of base verdict", "+core/evaluateSuitability.m", "DPWH Blue Book Item 104.2 & NSCP 2015 Sec. 303.4", [
+          leaf("L-057", "Selected Borrow Compliant", "DPWH Item 104.2 (1) Topping", "(Highway || Backfill) && pass75mm >= 99.99 && fines <= 15 && LL <= 30 && PI <= 6", "Appends: Meets DPWH Blue Book Item 104.2(1) Selected Borrow for Topping criteria.", "+core/evaluateSuitability.m", "DPWH Blue Book Vol. II Item 104.2(1)", "newrule", "good"),
+          leaf("L-058", "Liquefaction Caution", "NSCP 2015 Sec. 303.4 Trigger", "Foundation && sym in {SW,SP,SM,SP-SM,SW-SM,SC-SM}", "Appends: Verify GWT <= 2 m & SPT N < 15 per NSCP 2015 Sec. 303.4 before ruling out liquefaction.", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.4 & 303.9", "newrule", "fair")
+        ])
+      ],
+      "suit"
+    ),
+
+    // =====================================================================
+    // TREE 4: SOIL PROPERTY SUB-TREES (13 LEAVES)
+    // =====================================================================
+    branch(
+      "4. Soil Property Sub-Trees",
+      "13 Orthogonal Engineering Property Leaves",
+      "core.evaluateSuitability(uscs, aash, grad, att, targetProject)",
+      "+core/evaluateSuitability.m",
+      "Hazen (1892) | NSCP 2015 Sec. 303.5 | DPWH Blue Book Item 104.3",
+      [
+        branch("4a. Permeability / Drainage", "5 Leaves -> 3 Drainage Ratings", "Hazen valid ONLY for clean uniform sand", "+core/evaluateSuitability.m", "Hazen (1892) / Textbook USCS k Ranges", [
+          leaf("L-059", "Hazen Est. (Clean Uniform Sand)", "Free-Draining (k = 1.0 * D10^2 cm/s)", "0.05 <= D10 <= 3.0 && fines < 5.0 && Cu <= 5.0", "Free-Draining / Pervious (Hazen est., uniform clean sand C=1.0).", "+core/evaluateSuitability.m", "Hazen Validity (Cu <= 5, fines < 5%)", "qual", "good", "TIGHTENED: Previously allowed fines < 15% and ignored Cu > 5."),
+          leaf("L-060", "USCS k: 10^-1 to 10^-2 cm/s", "Free-Draining (Hazen ineligible)", "fines < 5.0 && !(Hazen valid)", "Free-Draining / Pervious (10^-1 to 10^-2 cm/s).", "+core/evaluateSuitability.m", "USCS Typical Permeability", "verified", "good"),
+          leaf("L-061", "USCS k: 10^-3 to 10^-5 cm/s", "Moderate / Semi-Pervious", "5.0 <= fines < 20.0", "Moderate / Semi-Pervious (10^-3 to 10^-5 cm/s).", "+core/evaluateSuitability.m", "USCS Typical Permeability", "verified", "fair"),
+          leaf("L-062", "USCS k: 10^-5 to 10^-7 cm/s", "Poor / Impervious", "20.0 <= fines < 50.0", "Poor / Impervious (10^-5 to 10^-7 cm/s).", "+core/evaluateSuitability.m", "USCS Typical Permeability", "verified", "info"),
+          leaf("L-063", "USCS k: 10^-7 to 10^-9 cm/s", "Poor / Impervious (Fine-Grained)", "fines >= 50.0", "Poor / Impervious (10^-7 to 10^-9 cm/s).", "+core/evaluateSuitability.m", "USCS Typical Permeability", "verified", "info")
+        ]),
+        branch("4b. Shrink-Swell Hazard", "3 Leaves + NSCP 303.5 Note", "Evaluated from Plasticity Index (PI)", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.5 (PI >= 15, fines > 10%)", [
+          leaf("L-064", "Low Swell Risk", "PI < 15", "att.PI < 15.0", "Low Risk (PI < 15).", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.5", "verified", "good"),
+          leaf("L-065", "Moderate Swell Risk", "15 <= PI <= 25", "15.0 <= att.PI <= 25.0", "Moderate Risk (15 <= PI <= 25). If fines > 10%, note NSCP 303.5 requires <5 um hydrometer or ASTM D4829 EI > 20.", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.5 (Items 1–4)", "qual", "fair"),
+          leaf("L-066", "High Expansive Risk", "PI > 25", "att.PI > 25.0", "High Expansive Risk (PI > 25). Verify NSCP 303.5 (<5 um hydrometer or ASTM D4829 Expansion Index > 20).", "+core/evaluateSuitability.m", "NSCP 2015 Sec. 303.5 (Items 1–4)", "qual", "poor")
+        ]),
+        branch("4c. Compaction Roller & Prelim. phi'", "2 Qualified Leaves", "Index-based preliminary ranges only", "+core/evaluateSuitability.m", "Preliminary Geotech Correlations", [
+          leaf("L-067", "Vibratory Smooth-Drum + Coarse phi'", "Coarse-Grained && PI <= 15", "Coarse-Grained && PI <= 15.0", "Vibratory Smooth-Drum Roller | Index-based prelim. phi' ~ 32–38 deg (verify density via SPT).", "+core/evaluateSuitability.m", "Index Correlation (Verify SPT)", "qual", "good", "QUALIFIED: Explicitly notes phi' is index-based preliminary only pending SPT/triaxial."),
+          leaf("L-068", "Sheepsfoot / Padfoot + Fine phi'", "Fine-Grained || PI > 15", "Fine-Grained || PI > 15.0", "Sheepsfoot / Padfoot Roller | Index-based prelim. drained phi' ~ 20–28 deg (verify via SPT/triaxial).", "+core/evaluateSuitability.m", "Index Correlation (Verify SPT/Triaxial)", "qual", "fair")
+        ]),
+        branch("4d. Base Stabilization", "3 Leaves", "Chemical vs moisture vs mechanical", "+core/evaluateSuitability.m", "Earthworks Stabilization Practice", [
+          leaf("L-069", "Lime / Cement Stabilization", "PI > 20 || LL > 45", "PI > 20.0 || LL > 45.0", "Lime or Cement stabilization recommended to control swell.", "+core/evaluateSuitability.m", "Subgrade Stabilization", "verified", "fair"),
+          leaf("L-070", "Strict OMC Moisture Control", "Fines > 35%", "fines > 35.0", "Strict moisture control near OMC required during compaction.", "+core/evaluateSuitability.m", "DPWH Blue Book Item 104.3", "verified", "info"),
+          leaf("L-071", "Mechanical Compaction", "Low-plasticity / granular", "Otherwise", "None required; compact mechanically near OMC.", "+core/evaluateSuitability.m", "DPWH Blue Book Item 104.3", "verified", "good")
+        ])
+      ],
+      "props"
+    )
+  ]
+);
+
+// =========================================================================
+// TREE INDEXING & UTILITIES
+// =========================================================================
+let allLeaves = [];
+let nodeByUid = new Map();
+let uidCounter = 1;
+
+function indexTree(node, parent, depth, layerKey, pathArr) {
+  node._uid = 'N' + (uidCounter++);
+  node._parent = parent;
+  node._depth = depth;
+  const lk = node.layerKey || layerKey || 'root';
+  node._layer = lk;
+  node._path = [...pathArr, node.title];
+  nodeByUid.set(node._uid, node);
+  if (node.isLeaf) {
+    allLeaves.push(node);
+    node._leafCount = 1;
+  } else {
+    let cnt = 0;
+    for (const c of node.children) {
+      indexTree(c, node, depth + 1, lk, node._path);
+      cnt += c._leafCount;
+    }
+    node._leafCount = cnt;
+  }
+}
+indexTree(TREE_ROOT, null, 0, 'root', []);
+
+// State
+let activeView = 'canvas';
+let activeLayer = 'all';
+let activeStatus = 'all';
+let searchTerm = '';
+let selectedUid = null;
+let viewTransform = { x: 40, y: 40, k: 0.72 };
+
+function nodeMatchesFilters(node) {
+  if (activeStatus !== 'all') {
+    if (node.isLeaf) {
+      if (node.status !== activeStatus) return false;
+    } else {
+      if (!node.children.some(c => nodeMatchesFilters(c))) return false;
+    }
+  }
+  if (searchTerm) {
+    const q = searchTerm.toLowerCase();
+    const hay = [node.id, node.title, node.sub, node.condition, node.output, node.file, node.standard, node.notes].join(' ').toLowerCase();
+    if (hay.includes(q)) return true;
+    if (!node.isLeaf) return node.children.some(c => nodeMatchesFilters(c));
+    return false;
+  }
+  return true;
+}
+
+function getActiveRoot() {
+  if (activeLayer === 'all') return TREE_ROOT;
+  return TREE_ROOT.children.find(c => c.layerKey === activeLayer) || TREE_ROOT;
+}
+
+// =========================================================================
+// STATS HEADER
+// =========================================================================
+function renderStats() {
+  const counts = { total: allLeaves.length, verified: 0, bugfix: 0, newrule: 0, qual: 0 };
+  allLeaves.forEach(l => counts[l.status] = (counts[l.status] || 0) + 1);
+  document.getElementById('statsRow').innerHTML = `
+    <span class="pill">Total Leaves: ${counts.total}</span>
+    <span class="pill verified">Verified: ${counts.verified}</span>
+    <span class="pill bugfix">Bugfixes: ${counts.bugfix}</span>
+    <span class="pill newrule">New PH Rules: ${counts.newrule}</span>
+    <span class="pill qual">Tightened: ${counts.qual}</span>
+  `;
+}
+
+// =========================================================================
+// HORIZONTAL TREE LAYOUT & SVG RENDERER
+// =========================================================================
+const NODE_W = 248;
+const NODE_H = 50;
+const H_GAP  = 64;
+const V_GAP  = 12;
+
+function getNodeColors(n) {
+  if (!n.isLeaf) {
+    if (n._depth === 0) return { fill: '#0c4a6e', stroke: '#38bdf8' };
+    if (n._depth === 1) return { fill: '#1e293b', stroke: '#0ea5e9' };
+    return { fill: '#162033', stroke: '#475569' };
+  }
+  switch (n.status) {
+    case 'bugfix':  return { fill: '#3b1116', stroke: '#ef4444' };
+    case 'newrule': return { fill: '#2a1242', stroke: '#a855f7' };
+    case 'qual':    return { fill: '#3b2608', stroke: '#f59e0b' };
+    default:        return { fill: '#0f2b1d', stroke: '#16a34a' };
+  }
+}
+
+function layoutSubtree(node, depth, nextYRef) {
+  const visibleChildren = (!node.isLeaf && !node.collapsed) ? node.children : [];
+  const x = depth * (NODE_W + H_GAP);
+  if (visibleChildren.length === 0) {
+    const y = nextYRef.y;
+    nextYRef.y += NODE_H + V_GAP;
+    return { node, x, y, children: [] };
+  }
+  const childLayouts = visibleChildren.map(c => layoutSubtree(c, depth + 1, nextYRef));
+  const y = (childLayouts[0].y + childLayouts[childLayouts.length - 1].y) / 2;
+  return { node, x, y, children: childLayouts };
+}
+
+function renderCanvas() {
+  const root = getActiveRoot();
+  const nextYRef = { y: 20 };
+  const layout = layoutSubtree(root, 0, nextYRef);
+
+  const vp = document.getElementById('viewport');
+  vp.innerHTML = '';
+
+  const ns = 'http://www.w3.org/2000/svg';
+  const edgesG = document.createElementNS(ns, 'g');
+  const nodesG = document.createElementNS(ns, 'g');
+  vp.appendChild(edgesG);
+  vp.appendChild(nodesG);
+
+  const filtering = (activeStatus !== 'all') || (searchTerm.length > 0);
+  let matchedLeaves = 0;
+
+  function draw(item) {
+    const n = item.node;
+    const matched = !filtering || nodeMatchesFilters(n);
+    if (n.isLeaf && matched) matchedLeaves++;
+
+    for (const c of item.children) {
+      const cMatched = !filtering || nodeMatchesFilters(c.node);
+      const x1 = item.x + NODE_W;
+      const y1 = item.y + NODE_H / 2;
+      const x2 = c.x;
+      const y2 = c.y + NODE_H / 2;
+      const mx = (x1 + x2) / 2;
+
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`);
+      let cls = 'edge';
+      if (filtering) cls += cMatched ? ' hi' : ' dim';
+      path.setAttribute('class', cls);
+      edgesG.appendChild(path);
+      draw(c);
+    }
+
+    const g = document.createElementNS(ns, 'g');
+    g.setAttribute('class', 'node-g' + (selectedUid === n._uid ? ' selected' : '') + (filtering && !matched ? ' dim' : ''));
+    g.setAttribute('transform', `translate(${item.x}, ${item.y})`);
+
+    const colors = getNodeColors(n);
+    const rect = document.createElementNS(ns, 'rect');
+    rect.setAttribute('class', 'node-rect');
+    rect.setAttribute('width', NODE_W);
+    rect.setAttribute('height', NODE_H);
+    rect.setAttribute('fill', colors.fill);
+    rect.setAttribute('stroke', colors.stroke);
+    g.appendChild(rect);
+
+    // Top-right badge or leaf ID
+    const idTxt = document.createElementNS(ns, 'text');
+    idTxt.setAttribute('class', 'node-id');
+    idTxt.setAttribute('x', NODE_W - 8);
+    idTxt.setAttribute('y', 15);
+    idTxt.setAttribute('text-anchor', 'end');
+    idTxt.textContent = n.isLeaf ? n.id : `${n._leafCount} leaves`;
+    g.appendChild(idTxt);
+
+    // Title
+    const t1 = document.createElementNS(ns, 'text');
+    t1.setAttribute('class', 'node-title');
+    t1.setAttribute('x', 10);
+    t1.setAttribute('y', 20);
+    t1.textContent = trunc(n.title, n.isLeaf ? 26 : 24);
+    g.appendChild(t1);
+
+    // Subtitle
+    const t2 = document.createElementNS(ns, 'text');
+    t2.setAttribute('class', 'node-sub');
+    t2.setAttribute('x', 10);
+    t2.setAttribute('y', 37);
+    t2.textContent = trunc(n.sub, 36);
+    g.appendChild(t2);
+
+    g.addEventListener('click', (e) => {
+      e.stopPropagation();
+      selectNode(n._uid);
+    });
+
+    // Fold / unfold circle for branches
+    if (!n.isLeaf && n.children.length > 0) {
+      const tc = document.createElementNS(ns, 'circle');
+      tc.setAttribute('class', 'toggle-circle');
+      tc.setAttribute('cx', NODE_W);
+      tc.setAttribute('cy', NODE_H / 2);
+      tc.setAttribute('r', 9);
+      const tt = document.createElementNS(ns, 'text');
+      tt.setAttribute('class', 'toggle-txt');
+      tt.setAttribute('x', NODE_W);
+      tt.setAttribute('y', NODE_H / 2);
+      tt.textContent = n.collapsed ? '+' : '−';
+      tc.addEventListener('click', (e) => {
+        e.stopPropagation();
+        n.collapsed = !n.collapsed;
+        renderCanvas();
+      });
+      g.appendChild(tc);
+      g.appendChild(tt);
+    }
+
+    nodesG.appendChild(g);
+  }
+
+  draw(layout);
+  applyTransform();
+
+  const totalVisibleLeaves = root._leafCount;
+  document.getElementById('matchCount').textContent = filtering
+    ? `Matched: ${matchedLeaves} / ${totalVisibleLeaves} leaves`
+    : `Showing: ${totalVisibleLeaves} leaves`;
+}
+
+function trunc(s, max) {
+  if (!s) return '';
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+
+function applyTransform() {
+  document.getElementById('viewport').setAttribute(
+    'transform',
+    `translate(${viewTransform.x}, ${viewTransform.y}) scale(${viewTransform.k})`
+  );
+  document.getElementById('zoomPct').textContent = Math.round(viewTransform.k * 100) + '%';
+}
+
+function fitToScreen() {
+  const svg = document.getElementById('treeSvg');
+  const vp = document.getElementById('viewport');
+  const bb = vp.getBBox();
+  if (!bb || bb.width === 0 || bb.height === 0) return;
+  const w = svg.clientWidth || 900;
+  const h = svg.clientHeight || 600;
+  const pad = 42;
+  const kx = (w - pad * 2) / bb.width;
+  const ky = (h - pad * 2) / bb.height;
+  const k = Math.max(0.16, Math.min(1.05, Math.min(kx, ky)));
+  viewTransform.k = k;
+  viewTransform.x = pad - bb.x * k + Math.max(0, (w - pad * 2 - bb.width * k) / 2);
+  viewTransform.y = pad - bb.y * k;
+  applyTransform();
+}
+
+// =========================================================================
+// MATRIX / AUDIT TABLE VIEW
+// =========================================================================
+function statusBadge(st) {
+  const map = {
+    verified: ['b-verified', 'Verified'],
+    bugfix:   ['b-bugfix',   'Planned Bugfix'],
+    newrule:  ['b-newrule',  'New PH Rule'],
+    qual:     ['b-qual',     'Tightened / Qualified']
+  };
+  const [cls, txt] = map[st] || ['b-verified', st];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+
+function renderMatrix() {
+  const wrap = document.getElementById('matrixWrap');
+  const root = getActiveRoot();
+  const layers = (activeLayer === 'all') ? TREE_ROOT.children : [root];
+
+  let html = '';
+  for (const lay of layers) {
+    const leaves = [];
+    (function collect(n) {
+      if (n.isLeaf) {
+        if (nodeMatchesFilters(n)) leaves.push(n);
+      } else {
+        n.children.forEach(collect);
+      }
+    })(lay);
+    if (leaves.length === 0) continue;
+
+    html += `<div class="layer-section">
+      <div class="layer-head">
+        <span>${lay.title} — <span style="color:var(--muted);font-weight:500;">${lay.sub}</span></span>
+        <span class="pill">${leaves.length} leaves</span>
+      </div>
+      <table class="audit-tbl">
+        <thead>
+          <tr>
+            <th style="width:62px;">ID</th>
+            <th style="width:175px;">Leaf / Verdict</th>
+            <th style="width:240px;">Exact Condition</th>
+            <th>Deterministic Result Text</th>
+            <th style="width:160px;">Standard Citation</th>
+            <th style="width:125px;">Audit Status</th>
+          </tr>
+        </thead>
+        <tbody>`;
+    for (const l of leaves) {
+      html += `<tr class="${selectedUid === l._uid ? 'selected-row' : ''}" data-uid="${l._uid}">
+        <td><b>${l.id}</b></td>
+        <td><b>${esc(l.title)}</b><div style="font-size:11px;color:var(--muted);">${esc(l.sub)}</div></td>
+        <td><code style="color:#7dd3fc;font-size:11px;">${esc(l.condition)}</code></td>
+        <td>${esc(l.output)}${l.notes ? `<div style="margin-top:4px;font-size:11px;color:#fca5a5;">${esc(l.notes)}</div>` : ''}</td>
+        <td style="font-size:11.5px;color:#cbd5e1;">${esc(l.standard)}</td>
+        <td>${statusBadge(l.status)}</td>
+      </tr>`;
+    }
+    html += `</tbody></table></div>`;
+  }
+
+  if (!html) {
+    html = `<div class="insp-card"><h2>No leaves match current filters.</h2><p style="color:var(--muted);font-size:12px;">Clear search or change Status/Layer filter.</p></div>`;
+  }
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('tr[data-uid]').forEach(tr => {
+    tr.addEventListener('click', () => selectNode(tr.dataset.uid));
+  });
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// =========================================================================
+// INSPECTOR PANEL
+// =========================================================================
+function selectNode(uid) {
+  selectedUid = uid;
+  const n = nodeByUid.get(uid);
+  if (!n) return;
+
+  const crumbs = n._path.map(p => `<span>${esc(p)}</span>`).join(' › ');
+  const toneCls = { good: 'b-good', fair: 'b-fair', poor: 'b-poor', info: 'b-info' }[n.tone] || 'b-info';
+
+  document.getElementById('inspContent').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+      <span class="badge ${toneCls}">${n.isLeaf ? esc(n.id) : 'BRANCH (' + n._leafCount + ' leaves)'}</span>
+      ${n.isLeaf ? statusBadge(n.status) : ''}
+    </div>
+    <h2>${esc(n.title)}</h2>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${esc(n.sub)}</div>
+
+    <div class="kv">
+      <div class="kv-label">Root-to-Node Decision Path</div>
+      <div class="crumb">${crumbs}</div>
+    </div>
+
+    ${n.condition ? `<div class="kv">
+      <div class="kv-label">Exact Predicate / Condition</div>
+      <code class="cond">${esc(n.condition)}</code>
+    </div>` : ''}
+
+    ${n.output ? `<div class="kv">
+      <div class="kv-label">Deterministic Output / Advisory</div>
+      <div class="kv-val">${esc(n.output)}</div>
+    </div>` : ''}
+
+    <div class="kv">
+      <div class="kv-label">MATLAB Source File</div>
+      <div class="kv-val"><code>${esc(n.file || '+core/')}</code></div>
+    </div>
+
+    <div class="kv">
+      <div class="kv-label">Ground-Truth Standard Clause</div>
+      <div class="kv-val">${esc(n.standard || '—')}</div>
+    </div>
+
+    ${n.notes ? `<div class="kv">
+      <div class="kv-label">Audit Finding / Implementation Note</div>
+      <div class="kv-val" style="color:#fde68a;">${esc(n.notes)}</div>
+    </div>` : ''}
+  `;
+
+  if (activeView === 'canvas') renderCanvas();
+  else renderMatrix();
+}
+
+// =========================================================================
+// INTERACTIVE CONTROLS (PAN, ZOOM, SWITCHERS, EXPORT SVG)
+// =========================================================================
+function setCollapsedDepth(node, minDepth, val) {
+  if (!node.isLeaf) {
+    node.collapsed = (node._depth >= minDepth) ? val : false;
+    node.children.forEach(c => setCollapsedDepth(c, minDepth, val));
+  }
+}
+
+function renderAll(refit) {
+  if (activeView === 'canvas') {
+    document.getElementById('canvasWrap').classList.remove('hidden');
+    document.getElementById('matrixWrap').classList.remove('active');
+    renderCanvas();
+    if (refit) fitToScreen();
+  } else {
+    document.getElementById('canvasWrap').classList.add('hidden');
+    document.getElementById('matrixWrap').classList.add('active');
+    renderMatrix();
+  }
+}
+
+document.querySelectorAll('#viewSwitch .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#viewSwitch .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeView = btn.dataset.view;
+    renderAll(activeView === 'canvas');
+  });
+});
+
+document.querySelectorAll('#layerSwitch .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#layerSwitch .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeLayer = btn.dataset.layer;
+    // Expand selected layer automatically so user immediately sees all leaves
+    setCollapsedDepth(getActiveRoot(), 0, false);
+    renderAll(true);
+  });
+});
+
+document.getElementById('statusFilter').addEventListener('change', (e) => {
+  activeStatus = e.target.value;
+  if (activeStatus !== 'all') setCollapsedDepth(getActiveRoot(), 0, false);
+  renderAll(false);
+});
+
+document.getElementById('searchBox').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim();
+  if (searchTerm) setCollapsedDepth(getActiveRoot(), 0, false);
+  renderAll(false);
+});
+
+document.getElementById('btnExpandAll').addEventListener('click', () => {
+  setCollapsedDepth(getActiveRoot(), 0, false);
+  renderAll(true);
+});
+
+document.getElementById('btnCollapseLayers').addEventListener('click', () => {
+  const root = getActiveRoot();
+  setCollapsedDepth(root, root._depth + 1, true);
+  renderAll(true);
+});
+
+document.getElementById('btnFit').addEventListener('click', fitToScreen);
+document.getElementById('zoomReset').addEventListener('click', fitToScreen);
+document.getElementById('zoomIn').addEventListener('click', () => {
+  viewTransform.k = Math.min(2.2, viewTransform.k * 1.2);
+  applyTransform();
+});
+document.getElementById('zoomOut').addEventListener('click', () => {
+  viewTransform.k = Math.max(0.12, viewTransform.k / 1.2);
+  applyTransform();
+});
+
+// Mouse pan & wheel zoom
+const canvasWrap = document.getElementById('canvasWrap');
+let isDragging = false, dragStart = { x: 0, y: 0 };
+
+canvasWrap.addEventListener('mousedown', (e) => {
+  if (e.target.closest('.node-g') || e.target.closest('.canvas-hud')) return;
+  isDragging = true;
+  canvasWrap.classList.add('dragging');
+  dragStart = { x: e.clientX - viewTransform.x, y: e.clientY - viewTransform.y };
+});
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  viewTransform.x = e.clientX - dragStart.x;
+  viewTransform.y = e.clientY - dragStart.y;
+  applyTransform();
+});
+window.addEventListener('mouseup', () => {
+  isDragging = false;
+  canvasWrap.classList.remove('dragging');
+});
+canvasWrap.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvasWrap.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  const newK = Math.max(0.12, Math.min(2.4, viewTransform.k * factor));
+  viewTransform.x = mx - (mx - viewTransform.x) * (newK / viewTransform.k);
+  viewTransform.y = my - (my - viewTransform.y) * (newK / viewTransform.k);
+  viewTransform.k = newK;
+  applyTransform();
+}, { passive: false });
+
+// Export standalone crisp SVG
+document.getElementById('btnExportSvg').addEventListener('click', () => {
+  const vp = document.getElementById('viewport');
+  const bb = vp.getBBox();
+  const pad = 28;
+  const w = Math.ceil(bb.width + pad * 2);
+  const h = Math.ceil(bb.height + pad * 2);
+  const clone = vp.cloneNode(true);
+  clone.setAttribute('transform', `translate(${pad - bb.x}, ${pad - bb.y})`);
+  const svgStr = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="background:#0f172a;font-family:Segoe UI,Arial,sans-serif;">
+  <style>
+    .edge{fill:none;stroke:#475569;stroke-width:1.5;}
+    .edge.hi{stroke:#38bdf8;stroke-width:2.5;}
+    .node-rect{rx:7;ry:7;stroke-width:1.5;}
+    .node-title{font-size:11.5px;font-weight:700;fill:#f8fafc;}
+    .node-sub{font-size:9.8px;fill:#cbd5e1;}
+    .node-id{font-size:9.2px;font-weight:700;fill:#94a3b8;}
+    .toggle-circle{fill:#0f172a;stroke:#64748b;stroke-width:1.3;}
+    .toggle-txt{font-size:10px;font-weight:700;fill:#e2e8f0;text-anchor:middle;dominant-baseline:central;}
+  </style>
+  ${clone.outerHTML}
+</svg>`;
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `SoilClassifierApp_DecisionTree_${activeLayer}.svg`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+// Initial boot: fully expanded so user sees all 71 leaves immediately
+renderStats();
+renderAll(true);
+selectNode(allLeaves.find(l => l.id === 'L-018')._uid);
+</script>
+</body>
+</html>

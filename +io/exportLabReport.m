@@ -42,12 +42,11 @@ function exportLabReport(reportInput, outFilePath)
         'Visible', 'off', ...
         'Color', [1, 1, 1], ...
         'Units', 'inches', ...
-        'Position', [0.5, 0.5, 8.5, 11.0], ...
-        'InvertHardcopy', 'off');
+        'Position', [0.5, 0.5, 8.5, 11.0]);
     if isprop(fig, 'Theme')
         fig.Theme = 'light';
     end
-    cleanupGuard = onCleanup(@() closeIfValid(fig)); %#ok<NASGU>
+    cleanupGuard = onCleanup(@() closeIfValid(fig));
 
     axPage = axes(fig, 'Position', [0, 0, 1, 1], 'Visible', 'off', ...
         'XLim', [0, 1], 'YLim', [0, 1]);
@@ -64,10 +63,10 @@ function exportLabReport(reportInput, outFilePath)
     drawBox(axPage, 0.04, 0.912, 0.92, 0.062, NAVY, NAVY);
     if isLabOnly
         hdrTitle = 'GEOTECHNICAL SOIL CLASSIFICATION LABORATORY SHEET';
-        hdrSub   = 'ASTM D2487 (USCS)  |  AASHTO M 145  |  Laboratory Index Classification Summary';
+        hdrSub   = 'ASTM D2487 (USCS)  |  AASHTO M 145  |  Preliminary Laboratory Index Classification';
     else
         hdrTitle = 'GEOTECHNICAL SOIL CLASSIFICATION & SITE ADVISORY REPORT';
-        hdrSub   = 'ASTM D2487 (USCS)  |  AASHTO M 145  |  Depth-Aware Construction Suitability Advisory';
+        hdrSub   = 'ASTM D2487 / AASHTO M 145  |  NSCP 2015 & DPWH Preliminary Light-Duty Screening';
     end
     text(axPage, 0.056, 0.954, hdrTitle, 'Color', [1, 1, 1], 'FontSize', 12, 'FontWeight', 'bold', 'Interpreter', 'none');
     text(axPage, 0.056, 0.927, hdrSub,   'Color', [0.80, 0.87, 0.95], 'FontSize', 8.5, 'Interpreter', 'none');
@@ -75,7 +74,7 @@ function exportLabReport(reportInput, outFilePath)
     drawBox(axPage, 0.04, 0.836, 0.92, 0.068, CARD_BG, BORDER);
     text(axPage, 0.056, 0.889, sprintf('Project Name: %s', truncateText(meta.projectName, 44)), ...
         'Color', CHARCOAL, 'FontSize', 8.2, 'FontWeight', 'bold', 'Interpreter', 'none');
-    text(axPage, 0.056, 0.869, sprintf('Sample / BH ID: %s', truncateText(meta.sampleID, 42)), ...
+    text(axPage, 0.056, 0.869, sprintf('Sample ID: %s', truncateText(meta.sampleID, 42)), ...
         'Color', CHARCOAL, 'FontSize', 8.2, 'Interpreter', 'none');
 
     if isLabOnly
@@ -84,7 +83,7 @@ function exportLabReport(reportInput, outFilePath)
         text(axPage, 0.52, 0.889, 'Standards: ASTM D2487 / AASHTO M 145', ...
             'Color', CHARCOAL, 'FontSize', 8.2, 'FontWeight', 'bold', 'Interpreter', 'none');
     else
-        text(axPage, 0.056, 0.849, sprintf('Depth (m): %s', truncateText(meta.depth, 30)), ...
+        text(axPage, 0.056, 0.849, 'Report Scope: Preliminary Index & Construction Suitability Screening', ...
             'Color', CHARCOAL, 'FontSize', 8.2, 'Interpreter', 'none');
         text(axPage, 0.52, 0.889, sprintf('Target Construction Project: %s', char(adv.targetProject)), ...
             'Color', CHARCOAL, 'FontSize', 8.2, 'FontWeight', 'bold', 'Interpreter', 'none');
@@ -132,11 +131,7 @@ function exportLabReport(reportInput, outFilePath)
             'Color', badgeFg, 'FontSize', 7.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
         text(axPage, 0.8125, 0.782, char(adv.rating), ...
             'Color', badgeFg, 'FontSize', 11.5, 'FontWeight', 'bold', 'HorizontalAlignment', 'center', 'Interpreter', 'none');
-        depthZoneStr = 'Depth Zone: Unspecified';
-        if isfield(adv, 'depthZone')
-            depthZoneStr = char(adv.depthZone);
-        end
-        text(axPage, 0.8125, 0.755, truncateText(depthZoneStr, 38), ...
+        text(axPage, 0.8125, 0.755, sprintf('%s  |  %s', char(uscs.soilType), aash.fullCode), ...
             'Color', badgeFg, 'FontSize', 7.2, 'HorizontalAlignment', 'center', 'Interpreter', 'none');
     end
 
@@ -200,36 +195,31 @@ function exportLabReport(reportInput, outFilePath)
         text(axPage, 0.512, 0.270, aashTraceLines, ...
             'Color', CHARCOAL, 'FontSize', 7.0, 'VerticalAlignment', 'top', 'Interpreter', 'none');
     else
-        text(axPage, 0.056, 0.304, 'CONSTRUCTION & DEPTH-AWARE SITE ADVISORY', ...
+        text(axPage, 0.056, 0.304, 'CONSTRUCTION SUITABILITY & ENGINEERING ADVISORY', ...
             'Color', NAVY, 'FontSize', 8.5, 'FontWeight', 'bold', 'Interpreter', 'none');
 
-        depthZoneVal = 'Unspecified';
-        if isfield(adv, 'depthZone')
-            depthZoneVal = char(adv.depthZone);
-        end
-        groundImprVal = char(adv.rollerType);
-        if isfield(adv, 'groundImprovement') && strlength(adv.groundImprovement) > 0
-            groundImprVal = char(adv.groundImprovement);
+        compactionVal = char(adv.rollerType);
+        if isfield(adv, 'compactionAdvice') && strlength(adv.compactionAdvice) > 0
+            compactionVal = char(adv.compactionAdvice);
         end
 
         advRows = {
-            'Verdict:',                  char(adv.rating);
-            'Depth Zone:',               depthZoneVal;
-            'Engineering Rationale:',    char(adv.reason);
-            'Drainage / Perm.:',         char(adv.drainage);
-            'Shrink-Swell Hazard:',      char(adv.swellHazard);
-            'Compaction / Ground Impr.:', groundImprVal;
-            'Stabilization Strategy:',   char(adv.stabilization);
-            'Est. Shear Strength:',      char(adv.strengthEst)
+            'Verdict:',                char(adv.rating),        1;
+            'Engineering Rationale:',  char(adv.reason),        3;
+            'Drainage / Perm.:',       char(adv.drainage),      2;
+            'Shrink-Swell Hazard:',    char(adv.swellHazard),   2;
+            'Compaction Equipment:',   compactionVal,           2;
+            'Stabilization Strategy:', char(adv.stabilization), 2;
+            'Est. Shear Strength:',    char(adv.strengthEst),   2
         };
         yCurr = 0.289;
         for k = 1:size(advRows, 1)
             text(axPage, 0.056, yCurr, advRows{k, 1}, ...
-                'Color', CHARCOAL, 'FontSize', 7.3, 'FontWeight', 'bold', 'VerticalAlignment', 'top', 'Interpreter', 'none');
-            wrapped = wrapLines(advRows{k, 2}, 90, 3);
+                'Color', CHARCOAL, 'FontSize', 7.2, 'FontWeight', 'bold', 'VerticalAlignment', 'top', 'Interpreter', 'none');
+            wrapped = wrapLines(advRows{k, 2}, 98, advRows{k, 3});
             text(axPage, 0.244, yCurr, wrapped, ...
-                'Color', CHARCOAL, 'FontSize', 7.2, 'VerticalAlignment', 'top', 'Interpreter', 'none');
-            yCurr = yCurr - 0.0108 * max(1, numel(wrapped)) - 0.0018;
+                'Color', CHARCOAL, 'FontSize', 7.0, 'VerticalAlignment', 'top', 'Interpreter', 'none');
+            yCurr = yCurr - 0.0100 * max(1, numel(wrapped)) - 0.0022;
         end
     end
 
@@ -242,14 +232,15 @@ function exportLabReport(reportInput, outFilePath)
         'Color', CHARCOAL, 'FontSize', 7.5, 'VerticalAlignment', 'top', 'Interpreter', 'none');
 
     % Scope Note Footer
-    scopeTxt = ['Disturbed index classification only (ASTM D2487 / AASHTO M 145). ' ...
-        'Final bearing capacity, settlement, and seepage design require in-situ testing (SPT/CPT, triaxial, consolidation, permeability).'];
+    scopeTxt = ['Preliminary Laboratory Index Screening only (inorganic mineral soils per ASTM D2487 / AASHTO M 145; ' ...
+        'no organic OL/OH/Pt test, no hydrometer < 5 um for NSCP 303.5, no SPT/GWT/consolidation/CBR). ' ...
+        'Final design & OBO/DPWH permitting require a full geotechnical investigation per NSCP 2015 & DPWH standards.'];
     if isfield(adv, 'scopeNote') && strlength(adv.scopeNote) > 0
         scopeTxt = char(adv.scopeNote);
     end
-    scopeLines = wrapLines(scopeTxt, 128, 2);
-    text(axPage, 0.50, 0.039, scopeLines, ...
-        'Color', MUTED, 'FontSize', 7.0, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'Interpreter', 'none');
+    scopeLines = wrapLines(scopeTxt, 134, 3);
+    text(axPage, 0.50, 0.041, scopeLines, ...
+        'Color', MUTED, 'FontSize', 6.5, 'HorizontalAlignment', 'center', 'VerticalAlignment', 'top', 'Interpreter', 'none');
 
     % Export as vector PDF or high-DPI PNG
     [~, ~, ext] = fileparts(outFilePath);
@@ -263,7 +254,6 @@ end
 function meta = normalizeMeta(reportInput)
     meta.projectName = 'Geotechnical Site Investigation';
     meta.sampleID    = 'Unspecified Sample';
-    meta.depth       = 'N/A';
     meta.testedBy    = 'Geotechnical Lab';
     meta.notes       = 'None recorded.';
     meta.dateStr     = char(datetime('now', 'Format', 'yyyy-MM-dd HH:mm'));
@@ -272,7 +262,6 @@ function meta = normalizeMeta(reportInput)
         m = reportInput.meta;
         if isfield(m, 'projectName') && ~isempty(strtrim(char(m.projectName))), meta.projectName = char(m.projectName); end
         if isfield(m, 'sampleID')    && ~isempty(strtrim(char(m.sampleID))),    meta.sampleID    = char(m.sampleID);    end
-        if isfield(m, 'depth')       && ~isempty(strtrim(char(m.depth))),       meta.depth       = char(m.depth);       end
         if isfield(m, 'testedBy')    && ~isempty(strtrim(char(m.testedBy))),    meta.testedBy    = char(m.testedBy);    end
         if isfield(m, 'notes')       && ~isempty(strtrim(char(m.notes))),       meta.notes       = char(m.notes);       end
         if isfield(m, 'dateStr')     && ~isempty(strtrim(char(m.dateStr))),     meta.dateStr     = char(m.dateStr);     end
